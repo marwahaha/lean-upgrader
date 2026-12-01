@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply mechanical migration rules (constant renames, module renames) to Lean source.
 
-  scripts/apply_rules.py --rules rules/v4.33.1-v4.34.0 [--kinds removed_alias,new_deprecation] FILE...
+  scripts/apply_rules.py --rules rules/v4.33.1-v4.34.0 [--kinds removed_alias,new_deprecation,type_match] FILE...
       rewrites files in place (or --out-dir DIR) and prints one JSON line of edits per file.
 
 Identifiers are rewritten only outside comments and string literals. A source identifier
@@ -482,7 +482,7 @@ def apply(src, rules):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rules", required=True)
-    ap.add_argument("--kinds", default="removed_alias,new_deprecation")
+    ap.add_argument("--kinds", default="removed_alias,new_deprecation,type_match")
     ap.add_argument("--out-dir")
     ap.add_argument("files", nargs="+")
     a = ap.parse_args()
