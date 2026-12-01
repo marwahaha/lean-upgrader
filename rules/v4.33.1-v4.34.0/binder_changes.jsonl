@@ -1,0 +1,31 @@
+{"old": "ContinuousLinearMap.coe_le_coe_iff", "kind": "explicit_to_named", "changes": [[0, "f"], [1, "g"]]}
+{"old": "DoubleCoset.out_eq'", "kind": "explicit_to_named", "changes": [[0, "H"], [1, "K"]]}
+{"old": "List.tfae_of_forall", "kind": "explicit_to_named", "changes": [[0, "b"], [1, "l"]]}
+{"old": "CategoryTheory.CategoryOfElements.homMk", "kind": "explicit_to_named", "changes": [[0, "x"], [1, "y"]]}
+{"old": "RootPairing.Equiv.coweightEquiv", "kind": "explicit_to_named", "changes": [[0, "P"], [1, "Q"]]}
+{"old": "Derivative.serreDerivative_add", "kind": "explicit_to_named", "changes": [[1, "F"], [2, "G"]]}
+{"old": "RootPairing.Equiv.weightEquiv_symm_weightMap", "kind": "explicit_to_named", "changes": [[0, "P"], [1, "Q"]]}
+{"old": "MvPowerSeries.pderiv", "kind": "explicit_to_named", "changes": [[0, "R"]]}
+{"old": "RootPairing.Equiv.weightMap_weightEquiv_symm", "kind": "explicit_to_named", "changes": [[0, "P"], [1, "Q"]]}
+{"old": "RootPairing.Equiv.coweightMap_coweightEquiv_symm", "kind": "explicit_to_named", "changes": [[0, "P"], [1, "Q"]]}
+{"old": "LinearMap.nonneg_iff_isPositive", "kind": "explicit_to_named", "changes": [[0, "f"]]}
+{"old": "SSet.hoFunctor.obj.equiv", "kind": "explicit_to_named", "changes": [[0, "X"]]}
+{"old": "Derivative.serreDerivative_mul", "kind": "explicit_to_named", "changes": [[2, "F"], [3, "G"]]}
+{"old": "RootPairing.Equiv.coweightEquiv_symm_coweightMap", "kind": "explicit_to_named", "changes": [[0, "P"], [1, "Q"]]}
+{"old": "LinearMap.le_def", "kind": "explicit_to_named", "changes": [[0, "f"], [1, "g"]]}
+{"old": "RootPairing.Equiv.coweightEquiv_apply", "kind": "explicit_to_named", "changes": [[0, "P"], [1, "Q"]]}
+{"old": "DoubleCoset.eq''", "kind": "explicit_to_named", "changes": [[0, "H"], [1, "K"]]}
+{"old": "CategoryTheory.Limits.zero_app", "kind": "explicit_to_named", "changes": [[0, "D"]]}
+{"old": "CategoryTheory.Limits.instHasZeroMorphismsFunctor", "kind": "explicit_to_named", "changes": [[0, "D"]]}
+{"old": "Derivative.serreDerivative_smul", "kind": "explicit_to_named", "changes": [[2, "F"]]}
+{"old": "RootPairing.Equiv.weightEquiv", "kind": "explicit_to_named", "changes": [[0, "P"], [1, "Q"]]}
+{"old": "ContinuousLinearMap.nonneg_iff_isPositive", "kind": "explicit_to_named", "changes": [[0, "f"]]}
+{"old": "homTensorHomEquiv_toLinearMap", "kind": "explicit_to_named", "changes": [[0, "R"], [1, "M"], [2, "N"], [3, "P"], [4, "Q"]]}
+{"old": "Derivative.serreDerivative_sub", "kind": "explicit_to_named", "changes": [[1, "F"], [2, "G"]]}
+{"old": "ContinuousLinearMap.le_def", "kind": "explicit_to_named", "changes": [[0, "f"], [1, "g"]]}
+{"old": "CategoryTheory.CategoryOfElements.isoMk", "kind": "explicit_to_named", "changes": [[0, "x"], [1, "y"]]}
+{"old": "RootPairing.Equiv.weightEquiv_apply", "kind": "explicit_to_named", "changes": [[0, "P"], [1, "Q"]]}
+{"old": "PowerSeries.derivative", "kind": "explicit_to_named", "changes": [[0, "R"]]}
+{"old": "rTensorHomEquivHomRTensor_toLinearMap", "kind": "explicit_to_named", "changes": [[0, "R"], [1, "M"], [2, "P"], [3, "Q"]]}
+{"old": "lTensorHomEquivHomLTensor_toLinearMap", "kind": "explicit_to_named", "changes": [[0, "R"], [1, "M"], [2, "P"], [3, "Q"]]}
+{"old": "DoubleCoset.eq", "kind": "explicit_to_named", "changes": [[0, "H"], [1, "K"], [2, "a"], [3, "b"]]}

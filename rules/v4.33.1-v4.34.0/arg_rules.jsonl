@@ -1,0 +1,30 @@
+{"old": "MvPolynomial.coeff", "new": "AddMonoidAlgebra.coeff", "kind": "swap2", "note": "#41427: MvPolynomial.coeff m p = AddMonoidAlgebra.coeff p m"}
+{"old": "MeasureTheory.Measure.isProbabilityMeasure_map", "new": "inferInstance", "kind": "app1", "note": "4.34: IsProbabilityMeasure (map f μ) is an unconditional instance"}
+{"old": "MeasureTheory.tendsto_setIntegral_of_L1'", "kind": "drop_arg", "index": 1, "note": "4.34 derives AEStronglyMeasurable f from the L1 convergence; the hfi argument is gone"}
+{"old": "MeasureTheory.eLpNorm_add_le", "kind": "drop_arg", "indices": [0, 1], "note": "4.34 drops the AEStronglyMeasurable hypotheses (hf hg); only hp1 remains"}
+{"old": "isIntegral_algebraMap_iff", "kind": "drop_arg", "index": 0, "note": "4.34 takes [FaithfulSMul A B] instead of an injectivity proof"}
+{"old": "Ideal.isMaximal_comap_of_isIntegral_of_isMaximal", "kind": "prepend_args", "text": "(algebraMap _ _) (fun x => Algebra.IsIntegral.isIntegral x)", "note": "4.34 takes (f : R →+* S) (hf : f.IsIntegral) instead of [Algebra.IsIntegral R S]"}
+{"old": "measurable_pi_lambda", "kind": "drop_arg", "index": 0, "note": "4.34 alias of Measurable.of_eval, whose f is implicit"}
+{"old": "aemeasurable_pi_lambda", "kind": "drop_arg", "index": 0, "note": "4.34 alias of AEMeasurable.of_eval, whose f is implicit"}
+{"old": "CStarAlgebra.pow_nonneg", "kind": "permute", "order": [1, 0], "fill": {"a": "_"}, "note": "4.34: (a : A) (n : ℕ) (ha : autoParam (0 ≤ a)) instead of {a} (ha) (n)"}
+{"old": "MeasureTheory.eLpNorm_congr_norm_ae", "kind": "prepend_args", "text": "(by first | assumption | fun_prop | measurability | exact Lp.aestronglyMeasurable _) (by first | assumption | fun_prop | measurability | exact Lp.aestronglyMeasurable _)", "note": "4.34 (#42406): takes AEStronglyMeasurable f and g first"}
+{"old": "MeasureTheory.tendstoInMeasure_of_tendsto_eLpNorm", "kind": "drop_arg", "indices": [1, 2], "note": "4.34 drops the AEStronglyMeasurable hypotheses for f n and g; only hp and the eLpNorm limit remain"}
+{"old": "MeasureTheory.eLpNorm_sum_le", "kind": "drop_arg", "indices": [0], "note": "4.34 drops the per-summand AEStronglyMeasurable hypothesis; only hp : 1 ≤ p remains"}
+{"old": "MeasureTheory.eLpNorm_sub_le", "kind": "drop_arg", "indices": [0, 1], "note": "4.34 drops the AEStronglyMeasurable hypotheses for f and g; only hp : 1 ≤ p remains"}
+{"old": "MeasureTheory.toReal_eLpNorm", "kind": "drop_arg", "indices": [0], "note": "4.34: (eLpNorm f p μ).toReal = lpNorm f p μ holds unconditionally; the AEStronglyMeasurable argument is gone"}
+{"old": "MeasureTheory.MemLp.smul", "kind": "permute", "order": [1, 0], "note": "4.34 takes (hφ : MemLp φ p μ) (hf : MemLp f q μ) instead of (hf) (hφ)"}
+{"old": "MeasureTheory.eLpNorm_smul_le_mul_eLpNorm", "kind": "permute", "order": [1, 0], "note": "4.34 takes (hφ : AEStronglyMeasurable φ μ) (hf : AEStronglyMeasurable f μ) instead of (hf) (hφ)"}
+{"old": "MeasureTheory.eLpNorm_le_eLpNorm_mul_eLpNorm'_of_norm", "kind": "permute", "order": [2, 3, "(by fun_prop)", 0, 1], "note": "4.34 (now unprimed) takes (b) (c) (hb : Continuous b.uncurry) (hf) (hg) instead of (hf) (hg) (b) (c)"}
+{"old": "MeasureTheory.eLpNorm_le_eLpNorm_of_exponent_le", "kind": "drop_arg", "indices": [1], "note": "4.34 drops the AEStronglyMeasurable f hypothesis; only hpq remains"}
+{"old": "MeasureTheory.MemLp.mul", "kind": "permute", "order": [1, 0], "note": "4.34 takes (hφ : MemLp φ p μ) (hf : MemLp f q μ) instead of (hf) (hφ); result still MemLp (φ * f)"}
+{"old": "MeasureTheory.MemLp.mul'", "kind": "permute", "order": [1, 0], "note": "4.34 takes (hφ) (hf) instead of (hf) (hφ); result still fun x => φ x * f x"}
+{"old": "MeasureTheory.eLpNorm_eq_zero_iff", "kind": "drop_arg", "indices": [0], "note": "4.34 drops the AEStronglyMeasurable f hypothesis; only hp : p ≠ 0 remains"}
+{"old": "CStarAlgebra.norm_or_neg_norm_mem_spectrum", "kind": "permute", "order": [0], "fill": {"a": "_"}, "note": "4.34: (a : A) (ha : IsSelfAdjoint a := by cfc_tac) instead of {a} (ha)"}
+{"old": "MeasureTheory.eLpNorm_le_of_ae_bound", "kind": "prepend_args", "text": "(by first | assumption | fun_prop | measurability | exact Lp.aestronglyMeasurable _)", "note": "4.34: takes (hf : AEStronglyMeasurable f μ) before the a.e. bound"}
+{"old": "ProbabilityTheory.compProd_map_condDistrib", "kind": "prepend_args", "text": "(by first | assumption | fun_prop | measurability)", "note": "4.34: takes (hX : AEMeasurable X μ) before hY"}
+{"old": "CStarAlgebra.pow_antitone", "kind": "permute", "order": [1, 0], "note": "4.34: (hb1 : b ≤ 1) (hb0 : autoParam (0 ≤ b)) instead of (hb0) (hb1)"}
+{"old": "CStarAlgebra.norm_le_norm_of_nonneg_of_le", "kind": "permute", "order": [1, 0], "note": "4.34: (hab : a ≤ b) (ha : autoParam (0 ≤ a)) instead of (ha) (hab)"}
+{"old": "MeasureTheory.eLpNorm_le_mul_eLpNorm_of_ae_le_mul", "kind": "prepend_args", "text": "(by first | assumption | fun_prop | measurability | exact Lp.aestronglyMeasurable _)", "note": "4.34 takes AEStronglyMeasurable f first"}
+{"old": "MeasureTheory.meas_ge_le_mul_pow_eLpNorm_enorm", "kind": "drop_arg", "index": 3, "note": "4.34 drops the AEStronglyMeasurable f hypothesis (after μ hp0 hp_top)"}
+{"old": "MeasureTheory.eLpNorm_mono_ae_real", "kind": "prepend_args", "text": "(by first | assumption | fun_prop | measurability | exact Lp.aestronglyMeasurable _)", "note": "4.34 takes AEStronglyMeasurable f first", "skip_if": "(?i)aestronglymeasurable|measurable_"}
+{"old": "MeasureTheory.tendsto_integral_of_L1'", "kind": "drop_arg", "index": 1, "note": "4.34 derives AEStronglyMeasurable f from the L1 convergence; the hfi argument is gone"}
