@@ -4,96 +4,63 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A contest for upgrading Formalpedia's Lean proofs without changing what they prove.">
-  <title>universal-lean-adapter | The Formalpedia Upgrade Contest</title>
+  <title>universal-lean-adapter</title>
   <link rel="stylesheet" href="style.css">
   <script src="leaderboard.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="masthead wrap">
-    <a class="wordmark" href="./"><span aria-hidden="true">λ↗</span> universal-lean-adapter</a>
-    <nav aria-label="Main navigation">
-      <a href="#rules">Rules</a>
-      <a href="#leaderboard">Leaderboard</a>
-      <a href="#submit">Submit <span aria-hidden="true">↗</span></a>
-    </nav>
+  <header>
+    <h1>universal-lean-adapter</h1>
+    <p class="muted">How much of <a href="https://prove2.me/formalpedia">Formalpedia</a> can you upgrade to a newer version of Lean and Mathlib?</p>
   </header>
 
-  <main id="main" class="wrap">
-    <section class="hero" aria-labelledby="title">
-      <div>
-        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> The Formalpedia upgrade contest</p>
-        <h1 id="title">Upgrade Lean.<br><em>Keep the proof true.</em></h1>
-        <p class="lede">How much of <a href="https://prove2.me/formalpedia">Formalpedia</a> can your adapter bring to a newer version of Lean and Mathlib? Build an upgrader and see how much of the library still checks.</p>
-        <div class="actions">
-          <a class="button primary" href="#submit">Enter the contest <span aria-hidden="true">↗</span></a>
-          <a class="button secondary" href="#leaderboard">View leaderboard <span aria-hidden="true">↓</span></a>
-        </div>
-      </div>
-      <aside class="pair" aria-labelledby="pair-title">
-        <p id="pair-title" class="eyebrow">Version pair 01</p>
-        <div class="version"><span>Source</span><strong>v4.33.1</strong></div>
-        <div class="version"><span>Target</span><strong>v4.34.0</strong></div>
-        <p class="invariant"><span aria-hidden="true">✓</span> Same statements. New toolchain.</p>
-      </aside>
-    </section>
-
-    <section id="rules" class="section" aria-labelledby="rules-title">
-      <p class="eyebrow">01 / Rules &amp; scoring</p>
-      <h2 id="rules-title">What counts as an upgrade?</h2>
-      <p class="intro">Each Lean version pair has its own tasks drawn from a snapshot of Formalpedia. Migrate the source project and check your work on the target toolchain.</p>
-      <ol class="rules">
-        <li><h3>Compile on the target</h3><p>The upgraded task must compile with the target versions of Lean and Mathlib, including its dependencies.</p></li>
-        <li><h3>Preserve the statements</h3><p>You can change how a result is proved, but not what it says. Don’t change statements or add hypotheses to make them easier to prove.</p></li>
-        <li><h3>No proof shortcuts</h3><p>Don’t add <code>sorry</code>, <code>admit</code>, axioms, or other ways to bypass proof checking.</p></li>
-      </ol>
-      <div class="scoring">
-        <div>
-          <h3>Score = verified upgrades ÷ total tasks</h3>
-          <p>This is the percentage of Formalpedia tasks in the evaluated split that your adapter can bring to the target version. Tasks that already pass unchanged count; failures and blocked tasks do not.</p>
-        </div>
-        <dl>
-          <div><dt>Public dev</dt><dd>Develop and compare adapters on public tasks.</dd></div>
-          <div><dt>Hidden test</dt><dd>Official scores use separate tasks that are kept private.</dd></div>
-        </dl>
-      </div>
-    </section>
-
-    <section id="leaderboard" class="section" aria-labelledby="leaderboard-title">
-      <p class="eyebrow">02 / Results</p>
-      <h2 id="leaderboard-title">Leaderboard</h2>
-      <p class="intro">Lean v4.33.1 → v4.34.0. The published reference runs below use different samples and are not official hidden-test scores.</p>
+  <main>
+    <section aria-labelledby="leaderboard">
+      <h2 id="leaderboard">Leaderboard</h2>
+      <p id="version-pair" class="version-pair"><code>v4.33.1</code> → <code>v4.34.0</code></p>
       <noscript><p>Enable JavaScript to see the leaderboard, or <a href="leaderboard.json">open the results data</a>.</p></noscript>
       <p id="leaderboard-status" role="status"></p>
-      <div id="leaderboard-results"></div>
+      <div id="leaderboard-results" class="table-wrap" role="region" aria-labelledby="leaderboard" tabindex="0" hidden>
+        <table aria-labelledby="leaderboard" aria-describedby="version-pair">
+          <thead>
+            <tr>
+              <th scope="col">Method</th>
+              <th scope="col">Split</th>
+              <th scope="col" class="numeric">Score</th>
+              <th scope="col" class="numeric">Passed / total</th>
+              <th scope="col">Source</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="note">Reference runs use different samples and are not official hidden-test scores. A dash means no value was published.</p>
     </section>
 
-    <section id="submit" class="section submit" aria-labelledby="submit-title">
-      <div>
-        <p class="eyebrow">03 / Get involved</p>
-        <h2 id="submit-title">Submit your adapter</h2>
-        <p>Open a GitHub issue with a link to your adapter and instructions for running it. Don't post private test material or credentials.</p>
-        <div class="actions">
-          <a class="button primary" href="https://github.com/marwahaha/lean-upgrader/issues/new?title=Contest%20submission%3A%20">Open a submission issue <span aria-hidden="true">↗</span></a>
-          <a class="button secondary" href="https://github.com/marwahaha/lean-upgrader#quick-start">Try the reference upgrader <span aria-hidden="true">↗</span></a>
-        </div>
-      </div>
-      <div class="checklist">
-        <h3>Include in your submission</h3>
-        <ul>
-          <li>Adapter name and source or release link</li>
-          <li>Source and target Lean versions</li>
-          <li>Commands and dependencies needed to run it</li>
-          <li>Public-dev results, if available</li>
-        </ul>
-        <p>Posting an issue does not automatically evaluate or rank an entry.</p>
-      </div>
+    <section aria-labelledby="rules">
+      <h2 id="rules">Rules</h2>
+      <ul>
+        <li>Compile each task and its dependencies on the target Lean and Mathlib versions.</li>
+        <li>Keep statements unchanged. Don’t add <code>sorry</code>, <code>admit</code>, axioms, or other proof-checking shortcuts.</li>
+      </ul>
+      <p>Your score is the fraction of tasks that pass. Tasks that pass unchanged count; failed and blocked tasks do not.</p>
+    </section>
+
+    <section aria-labelledby="splits">
+      <h2 id="splits">Splits</h2>
+      <p>Each version pair has its own tasks from a Formalpedia snapshot. Use the <strong>public dev</strong> split to build and compare adapters. Official scores use a separate <strong>hidden test</strong> split.</p>
+    </section>
+
+    <section aria-labelledby="submit">
+      <h2 id="submit">Submit</h2>
+      <p><a href="https://github.com/marwahaha/universal-lean-adapter/issues/new?title=Contest%20submission%3A%20">Open a GitHub issue</a> with your adapter link, version pair, commands and dependencies, and public-dev results if available. Submissions aren’t scored automatically.</p>
     </section>
   </main>
 
-  <footer class="footer wrap">
-    <span>universal-lean-adapter</span>
-    <div><a href="https://github.com/marwahaha/lean-upgrader">Source ↗</a> <a href="https://github.com/prove2me/formalpedia">Corpus ↗</a></div>
+  <footer>
+    <a href="https://github.com/marwahaha/universal-lean-adapter#quick-start">Reference upgrader</a>
+    <a href="https://github.com/prove2me/formalpedia">Corpus</a>
+    <a href="leaderboard.json">Results JSON</a>
   </footer>
 </body>
 </html>
