@@ -1,0 +1,58 @@
+{
+  "groups": [
+    {
+      "title": "Baseline leaderboard",
+      "rows": [
+        {
+          "entry": "Do nothing",
+          "method": "Compile the unchanged sources on the target.",
+          "hiddenTestPercent": null,
+          "reference": null
+        },
+        {
+          "entry": "Rules",
+          "method": "Apply deterministic migrations and compiler-error fixes.",
+          "hiddenTestPercent": null,
+          "reference": {
+            "percent": 64.8,
+            "scope": "116 / 179 held-out evaluation files; no overrides",
+            "source": "https://github.com/marwahaha/lean-upgrader/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
+          }
+        },
+        {
+          "entry": "Rules + model",
+          "method": "Use a model to repair remaining failures.",
+          "hiddenTestPercent": null,
+          "reference": {
+            "percent": 89,
+            "scope": "170 / 190 files sampled from one corpus shard",
+            "source": "https://github.com/marwahaha/lean-upgrader/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
+          }
+        }
+      ]
+    },
+    {
+      "title": "Corpus migration results",
+      "rows": [
+        {
+          "entry": "Lean Upgrader · Shard 2",
+          "hiddenTestPercent": null,
+          "reference": {
+            "percent": 98.2,
+            "scope": "Formalpedia shard 2",
+            "source": "https://app.devin.ai/sessions/03b050582af546779cdb86324f89cde9"
+          }
+        },
+        {
+          "entry": "Lean Upgrader · Shard 3",
+          "hiddenTestPercent": null,
+          "reference": {
+            "percent": 98.8,
+            "scope": "Formalpedia shard 3",
+            "source": "https://app.devin.ai/sessions/03b050582af546779cdb86324f89cde9"
+          }
+        }
+      ]
+    }
+  ]
+}
