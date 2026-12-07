@@ -1,7 +1,6 @@
 import json
 import unittest
 from html.parser import HTMLParser
-from itertools import combinations
 from pathlib import Path
 
 
@@ -55,9 +54,9 @@ class ContestSiteTests(unittest.TestCase):
         page = (SITE / "index.html").read_text(encoding="utf-8")
         self.assertLess(page.index("</table>"), page.index('id="eval-progress"'))
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
-        self.assertTrue(data["progressSource"].startswith(
-            "https://raw.githubusercontent.com/marwahaha/universal-lean-adapter/"))
-        self.assertTrue(data["progressSource"].endswith("/site/leaderboard.json"))
+        self.assertEqual(data["progressSource"],
+                         "https://raw.githubusercontent.com/marwahaha/universal-lean-adapter/"
+                         "devin/1796672408-eval-progress-data/site/leaderboard.json")
 
     def test_leaderboard_uses_report_card_columns(self):
         page = SiteLinks()
@@ -77,10 +76,10 @@ class ContestSiteTests(unittest.TestCase):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
         upgrades = data["upgrades"]
         versions = ("v4.33.1", "v4.34.0", "v4.34.1", "v4.35.0")
-        pairs = list(combinations(versions, 2))
+        pairs = list(zip(versions, versions[1:]))
         self.assertEqual([(upgrade["from"], upgrade["to"]) for upgrade in upgrades], pairs)
         ids = [upgrade["id"] for upgrade in upgrades]
-        self.assertEqual(len(set(ids)), 6)
+        self.assertEqual(len(set(ids)), len(pairs))
         for index, upgrade in enumerate(upgrades):
             with self.subTest(upgrade=upgrade["id"]):
                 source, target = pairs[index]

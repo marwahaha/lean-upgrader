@@ -33,7 +33,7 @@ function renderProgress(progress) {
 
 async function refreshProgress(source) {
   try {
-    const response = await fetch(source);
+    const response = await fetch(source, { cache: "no-cache" });
     if (response.ok) renderProgress((await response.json()).progress);
   } catch {
     // Keep the last published snapshot if the progress feed is unavailable.
