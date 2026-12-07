@@ -183,6 +183,7 @@ footer { margin-top: .55rem; }
   #tier-select legend { float: none; margin-bottom: .25rem; }
   .mobile-table-hint { display: inline; }
   .table-wrap { overflow-x: auto; }
-  #tier-table { min-width: 39rem; overflow-wrap: normal; }
-  #tier-table th:not(:first-child) { white-space: nowrap; }
+  #tier-table { min-width: 37rem; overflow-wrap: normal; }
+  #tier-table th:first-child { min-width: 9rem; }
+  #tier-table thead th { text-wrap: balance; }
 }
