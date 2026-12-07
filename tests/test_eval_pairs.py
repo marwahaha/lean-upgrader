@@ -62,6 +62,30 @@ class EvalPairsTests(unittest.TestCase):
                 self.assertEqual([row["status"] for row in rows.values()], ["unchanged_ok", "fixed_by_rules"])
                 self.assertEqual(run_report_card.migration_counts(rows.values()), (1, 1, 0, 0))
 
+    def test_rules_report_keeps_final_timeout_and_infrastructure_status(self):
+        for timeout in (True, False):
+            with self.subTest(timeout=timeout), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+
+                def compile_lean(command):
+                    src = Path(command[-1])
+                    if src.stem == "Unchanged":
+                        Path(command[command.index("-o") + 1]).touch()
+                        return SimpleNamespace(returncode=0, stdout="", stderr="")
+                    if "Legacy" in src.read_text():
+                        return SimpleNamespace(returncode=1, stdout="", stderr="unknown identifier")
+                    if timeout:
+                        raise subprocess.TimeoutExpired(command, 1)
+                    return SimpleNamespace(returncode=-9, stdout="", stderr="")
+
+                if timeout:
+                    rows = self.run_rules_dag(root, compile_lean)
+                    self.assertEqual(rows["Solutions.Fixed"]["status"], "timeout")
+                    self.assertEqual(run_report_card.migration_counts(rows.values()), (1, 0, 0, 1))
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "Lean exited -9"):
+                        self.run_rules_dag(root, compile_lean)
+
     def test_progress_relay_uses_current_stage_and_counts_terminal_modules(self):
         log = (
             "1k-dev-statements-v4.33.1: 99 roots, 14963 modules including dependencies\n"

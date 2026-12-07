@@ -238,7 +238,7 @@ def main():
             restored, added = restore(fixed if edits else before, *imp)
             if added:
                 cands.append((restored, edits + [{"kind": "imports", "added": added}], source + "+imports" if edits else "imports"))
-        errs1 = errs0
+        st1, errs1 = st0, errs0
         for text, ed, how in cands:
             open(dst, "w").write(text)
             st1, s1, errs1 = lean_run(m, mig, path(m, ".rules"))
@@ -280,7 +280,8 @@ def main():
         open(dst, "w").write(before)
         if st0 == "ok":
             return m, ("unchanged_ok_rules_broke" if cands else "unchanged_ok"), secs, errs1[:5], None
-        return m, ("needs_model" if cands else st0), secs, errs1[:5], {"todo": {"module": m, "errors": errs1, "errors_unchanged": errs0, "edits": ed, "after": text}}
+        status = "needs_model" if st1 == "error" and cands else st1
+        return m, status, secs, errs1[:5], {"todo": {"module": m, "errors": errs1, "errors_unchanged": errs0, "edits": ed, "after": text}}
 
     counts, done, total = {}, 0, len(pending)
     last = time.time()
