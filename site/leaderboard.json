@@ -1,4 +1,5 @@
 {
+  "progressSource": "https://raw.githubusercontent.com/marwahaha/universal-lean-adapter/devin/1796672408-eval-progress-data/site/leaderboard.json",
   "upgrades": [
     {
       "id": "v4.33.1-v4.34.0",

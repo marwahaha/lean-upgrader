@@ -4,6 +4,7 @@ const tierRows = results.querySelector("#tier-table tbody");
 const tierHeaders = results.querySelectorAll("[data-tier]");
 const tierSummary = document.querySelector("#tier-summary");
 const corpusRuns = results.querySelector("#corpus-runs");
+const evalProgress = results.querySelector("#eval-progress");
 const contestRules = results.querySelector("#contest-rules");
 const upgradeModel = document.querySelector("#upgrade-model");
 const modelLink = upgradeModel.querySelector("#model-link");
@@ -19,6 +20,24 @@ function element(tag, text, className) {
 
 function percentage(value) {
   return value === null ? "TBD" : `${value}%`;
+}
+
+function renderProgress(progress) {
+  if (!progress) return;
+  const { tier, version, stage, done, total, updated_at } = progress;
+  const count = value => value.toLocaleString("en-US");
+  const updated = new Date(updated_at).toISOString().slice(0, 16).replace("T", " ");
+  evalProgress.textContent = `${tier} · ${version} · ${stage}: ${count(done)}/${count(total)} modules processed · Updated ${updated} UTC`;
+  evalProgress.hidden = false;
+}
+
+async function refreshProgress(source) {
+  try {
+    const response = await fetch(source);
+    if (response.ok) renderProgress((await response.json()).progress);
+  } catch {
+    // Keep the last published snapshot if the progress feed is unavailable.
+  }
 }
 
 function renderRuleset({ name, description, uses_model, results: { scores, compute, report, llmCost } }) {
@@ -117,10 +136,12 @@ async function loadLeaderboard() {
   try {
     const response = await fetch("leaderboard.json");
     if (!response.ok) throw new Error("Could not load leaderboard");
-    const { upgrades } = await response.json();
+    const { upgrades, progress, progressSource } = await response.json();
     setupUpgrades(upgrades);
+    renderProgress(progress);
     results.hidden = false;
     statusMessage.textContent = "";
+    if (progressSource) void refreshProgress(progressSource);
   } catch {
     const data = element("a", "results data");
     data.href = "leaderboard.json";
