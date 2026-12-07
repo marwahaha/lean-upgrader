@@ -16,6 +16,8 @@ class SiteLinks(HTMLParser):
         self.column_headers = {}
         self.table_id = None
         self.in_column_header = False
+        self.selects = {}
+        self.tier_headers = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -27,6 +29,10 @@ class SiteLinks(HTMLParser):
             self.column_headers[self.table_id].append("")
         if "id" in attrs:
             self.ids.add(attrs["id"])
+        if tag == "select":
+            self.selects[attrs.get("id")] = attrs.get("aria-label")
+        if "data-tier" in attrs:
+            self.tier_headers.append(attrs["data-tier"])
         if tag in {"a", "link", "script"}:
             target = attrs.get("src" if tag == "script" else "href")
             if target and "://" not in target:
@@ -49,25 +55,62 @@ class ContestSiteTests(unittest.TestCase):
         page.feed((SITE / "index.html").read_text(encoding="utf-8"))
         self.assertEqual(page.column_headers, {
             "tier-table": [
-                "Method", "1k", "10k", "100k", "Full DB", "Compute GPU-hours",
+                "Ruleset", "1k", "10k", "100k", "Full DB", "Compute GPU-hours",
                 "Report", "LLM cost tokens + $",
             ],
         })
 
+    def test_upgrade_dropdown_and_data_shape(self):
+        page = SiteLinks()
+        page.feed((SITE / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(page.selects, {"upgrade-select": "Lean upgrade"})
+        self.assertIn("contest-rules", page.ids)
+        data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
+        upgrades = data["upgrades"]
+        self.assertEqual([upgrade["id"] for upgrade in upgrades], ["v4.33.1-v4.34.0"])
+        for upgrade in upgrades:
+            self.assertEqual(upgrade["id"], f"{upgrade['from']}-{upgrade['to']}")
+            self.assertTrue((SITE.parent / "rules" / upgrade["id"]).is_dir())
+            self.assertTrue(upgrade["rules"])
+            self.assertEqual(list(upgrade["tiers"]["entries"]), page.tier_headers)
+        upgrade = upgrades[0]
+        summary = json.loads(TIER_SUMMARY.read_text(encoding="utf-8"))
+        self.assertTrue(upgrade["tiers"]["summary"].endswith("/benchmarks/tiers/summary.json"))
+        for name, tier in summary["tiers"].items():
+            with self.subTest(tier=name):
+                entry = upgrade["tiers"]["entries"][name]
+                self.assertEqual(entry["files"], tier["total"])
+                if "file" in tier["dev"]:
+                    self.assertTrue(entry["manifest"].endswith(f"/benchmarks/tiers/{tier['dev']['file']}"))
+                else:
+                    self.assertIsNone(entry["manifest"])
+
     def test_unpublished_tier_scores_and_costs_are_not_populated(self):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
-        self.assertEqual([row["method"] for row in data["methods"]], [
-            "Do nothing", "Rules", "Rules + model (one pass)", "Rules + model (fixed budget)",
+        upgrade = data["upgrades"][0]
+        self.assertEqual(upgrade["model"], {
+            "name": "Goedel-Prover-V3",
+            "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+            "status": "Round-1 training is queued.",
+        })
+        rulesets = upgrade["rulesets"]
+        self.assertEqual([row["name"] for row in rulesets], [
+            "Do nothing", "Renames + compiler fixers",
+            "Goedel-Prover-V3 · one pass", "Goedel-Prover-V3 · fixed budget",
         ])
-        for row in data["methods"]:
-            with self.subTest(method=row["method"]):
-                self.assertEqual(row["scores"], {"1k": None, "10k": None, "100k": None, "full": None})
-                self.assertIsNone(row["compute"])
-                self.assertIsNone(row["report"])
-                self.assertIsNone(row["llmCost"])
-                self.assertEqual(row["usesLlm"], row["method"].startswith("Rules + model"))
-        summary = json.loads(TIER_SUMMARY.read_text(encoding="utf-8"))
-        self.assertEqual(data["fullDbFiles"], summary["tiers"]["full"]["total"])
+        self.assertEqual([row["budget"] for row in rulesets], [None, None, "one-pass", "fixed-budget"])
+        self.assertIsNone(rulesets[0]["version"])
+        self.assertRegex(rulesets[1]["version"], r"^[a-f0-9]{40}$")
+        for row in rulesets:
+            with self.subTest(ruleset=row["name"]):
+                self.assertTrue(row["description"])
+                self.assertEqual(row["uses_model"], row["budget"] is not None)
+                if row["uses_model"]:
+                    self.assertEqual(row["version"], rulesets[1]["version"])
+                self.assertEqual(row["results"]["scores"], {"1k": None, "10k": None, "100k": None, "full": None})
+                self.assertIsNone(row["results"]["compute"])
+                self.assertIsNone(row["results"]["report"])
+                self.assertIsNone(row["results"]["llmCost"])
 
     def test_local_navigation_and_assets(self):
         links = SiteLinks()
@@ -82,7 +125,9 @@ class ContestSiteTests(unittest.TestCase):
     def test_only_unranked_corpus_runs_are_kept(self):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
         self.assertNotIn("referenceRuns", data)
-        self.assertEqual(data["corpusRuns"], [
+        upgrade = data["upgrades"][0]
+        self.assertNotIn("referenceRuns", upgrade)
+        self.assertEqual(upgrade["notes"]["corpusRuns"], [
             {"shard": 2, "percent": 98.2},
             {"shard": 3, "percent": 98.8},
         ])
