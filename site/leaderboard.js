@@ -1,5 +1,6 @@
 const results = document.querySelector("#leaderboard-results");
-const rows = results.querySelector("tbody");
+const tierRows = results.querySelector("#tier-table tbody");
+const referenceRows = results.querySelector("#reference-table tbody");
 const statusMessage = document.querySelector("#leaderboard-status");
 
 function element(tag, text, className) {
@@ -13,38 +14,40 @@ function percentage(value) {
   return value === null ? "TBD" : `${value}%`;
 }
 
-function renderRow(entry, percent, detail, source = "—") {
+function methodRow(method) {
   const row = element("tr");
-  const name = element("th", entry);
+  const name = element("th", method);
   name.scope = "row";
-  if (detail) name.append(" ", element("small", detail, "muted row-detail"));
-  const provenance = element("td");
-  if (source.startsWith("https://")) {
-    const link = element("a", "Report");
-    link.href = source;
-    link.setAttribute("aria-label", `Report for ${entry}`);
-    provenance.append(link);
-  } else {
-    provenance.textContent = source;
-  }
-  row.append(
-    name,
-    element("td", percentage(percent), "numeric score"),
-    provenance,
-  );
+  row.append(name);
   return row;
 }
 
-function renderEntry({ entry, hiddenTestPercent, reference }) {
-  const entries = [];
-  if (hiddenTestPercent !== null || !reference) {
-    entries.push(renderRow(entry, hiddenTestPercent, "hidden test"));
+function renderTierRow({ method, scores, cost }) {
+  const row = methodRow(method);
+  for (const tier of ["10k", "100k", "full"]) {
+    const score = scores[tier];
+    row.append(element("td", percentage(score), score === null ? "muted" : undefined));
   }
-  if (reference) {
-    const counts = reference.scope.match(/^(\d+\s*\/\s*\d+)\b/);
-    entries.push(renderRow(entry, reference.percent, counts?.[1], reference.source));
+  row.append(element("td", cost ?? "TBD", cost === null ? "muted" : undefined));
+  return row;
+}
+
+function renderReferenceRow({ method, passed, total, percent, scope, source }) {
+  const row = methodRow(method);
+  const score = [];
+  if (passed !== undefined) score.push(`${passed}/${total}`);
+  if (percent !== undefined) score.push(percentage(percent));
+
+  const provenance = element("td");
+  if (source) {
+    const link = element("a", scope);
+    link.href = source;
+    provenance.append(link);
+  } else {
+    provenance.textContent = scope;
   }
-  return entries;
+  row.append(element("td", score.join(" = "), "reference-result"), provenance);
+  return row;
 }
 
 async function loadLeaderboard() {
@@ -52,8 +55,9 @@ async function loadLeaderboard() {
   try {
     const response = await fetch("leaderboard.json");
     if (!response.ok) throw new Error("Could not load leaderboard");
-    const { groups } = await response.json();
-    rows.replaceChildren(...groups.flatMap(group => group.rows.flatMap(renderEntry)));
+    const { methods, referenceRuns } = await response.json();
+    tierRows.replaceChildren(...methods.map(renderTierRow));
+    referenceRows.replaceChildren(...referenceRuns.map(renderReferenceRow));
     results.hidden = false;
     statusMessage.textContent = "";
   } catch {
