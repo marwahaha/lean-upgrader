@@ -54,9 +54,9 @@ function renderPracticeRow(scores) {
 function renderProgress(progress) {
   if (!progress) return;
   if (progress.compile_counts) compileCounts = progress.compile_counts;
-  evalProgress.hidden = !progress.tier;
-  if (evalProgress.hidden) return;
   const { tier, version, stage, done, total, updated_at } = progress;
+  evalProgress.hidden = [tier, version, stage, done, total, updated_at].some(value => value == null);
+  if (evalProgress.hidden) return;
   const tierName = tierLabels[tier.replace(/-dev$/, "")] ?? tier;
   const updated = new Date(updated_at).toISOString().slice(0, 16).replace("T", " ");
   const progressAmount = total > 0 ? `${Math.round(100 * done / total)}% of modules processed` : "waiting for build";

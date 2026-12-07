@@ -85,7 +85,7 @@ class ContestSiteTests(unittest.TestCase):
         ])
 
     @unittest.skipUnless(shutil.which("node"), "requires Node.js to exercise the leaderboard")
-    def test_practice_results_only_apply_to_the_published_source(self):
+    def test_practice_results_apply_to_the_published_source_even_without_build_progress(self):
         subprocess.run(["node", "-e", """
             const assert = require("node:assert/strict");
             const fs = require("node:fs");
@@ -109,9 +109,17 @@ class ContestSiteTests(unittest.TestCase):
             });
             vm.runInContext(fs.readFileSync("leaderboard.js", "utf8"), context);
             const {renderProgress, renderUpgrade} = context;
+            const footer = lookup("#eval-progress");
+            renderProgress({tier: "1k-dev", version: "v4.35.0", stage: "Statements",
+                done: 0, total: 100, updated_at: "2026-12-07T22:09:00Z"});
+            assert.equal(footer.hidden, false);
+            assert.match(footer.textContent, /Benchmark build: 0%/);
             renderProgress({compile_counts: {"1k-dev": {"v4.35.0": {
                 proofs: {passed: 63, total: 70},
             }}}});
+            assert.equal(footer.hidden, true);
+            renderProgress({tier: "1k-dev", version: "v4.35.0"});
+            assert.equal(footer.hidden, true);
             for (const from of ["v4.33.1", "v4.34.0", "v4.34.1"]) {
                 const upgrade = upgrades.find(pair => pair.from === from && pair.to === "v4.35.0");
                 renderUpgrade(upgrade, "1k");
