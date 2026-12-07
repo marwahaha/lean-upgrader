@@ -42,6 +42,7 @@ Results are written to `out/report.json`, `out/failing.jsonl` and `out/src/` (th
 | `scripts/decl_imports.py`, `import_closure.py`, `removal_hints.py` | compiler-error-driven fixers |
 | `scripts/reward.py`, `verify_fix.py` | verifier and reward (compile result + forbidden-construct check) |
 | `scripts/eval_baseline.py` | rules-only score on a held-out list |
+| `scripts/eval_pairs.py`, `check_statements.py` | [cross-version migration and tiered statement checks](docs/EVAL_PAIRS.md) |
 | `scripts/build_rules.py`, `binder_changes.py`, `type_successors.py` | generate rule sets from two Mathlib versions |
 | `lean/` | Lean scripts that dump names and deprecations from a workspace |
 | `env/`, `cluster/` | workspace setup (local and Slurm) |

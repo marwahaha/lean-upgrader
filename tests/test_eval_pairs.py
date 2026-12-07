@@ -1,0 +1,150 @@
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+import check_statements
+import decl_imports
+import eval_pairs
+import run_report_card
+
+
+class EvalPairsTests(unittest.TestCase):
+    def test_driver_projects_proof_paths_and_counts_resumed_oleans(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "1k-dev.txt"
+            manifest.write_text("Theorems/hex_a/T.lean\nSolutions/hex_a/S.lean\nSolutions/hex_a/Q.lean\n")
+            modules = run_report_card.proof_manifest(manifest)
+            self.assertEqual(modules, ["Solutions.hex_a.S", "Solutions.hex_a.Q"])
+            log = root / "build.jsonl"
+            log.write_text('{"module":"Definitions.D","status":"ok"}\n'
+                           '{"module":"Solutions.hex_a.S","status":"cached"}\n')
+            rows = run_report_card.read_build(log, modules)
+            self.assertEqual([r["status"] for r in rows.values()], ["ok", "not_reported"])
+
+    def test_report_card_distinguishes_ungraded_and_failed_checks(self):
+        rows = [{"module": "Solutions.A", "baseline": "ok", "status": "compiled_unchanged",
+                 "statement_preserved": None, "axioms_ok": False},
+                {"module": "Solutions.B", "status": "source_timeout"}]
+        row = eval_pairs.report_row(eval_pairs.VERSIONS[:2], "1k", eval_pairs.summarize(rows))
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            eval_pairs.write_report_card(out, [row])
+            self.assertIn("| 1k | 2 | 1 | 1 | 0 | Not graded | 0/1 | 0 | 1 | 0 |",
+                          (out / "report-card.md").read_text())
+            self.assertIn(",1k,2,1,1,0,Not graded,0/1,0,1,0", (out / "report-card.csv").read_text())
+
+    def test_fills_every_forward_pair_and_runs_adjacent_pairs_first(self):
+        versions = (*eval_pairs.VERSIONS, "v4.100.0")
+        pairs = eval_pairs.upgrade_pairs(versions)
+        self.assertEqual(pairs[:4], list(zip(versions, versions[1:])))
+        self.assertEqual(len(pairs), 10)
+        self.assertIn(("v4.33.1", "v4.100.0"), pairs)
+        self.assertEqual(sorted(versions, key=eval_pairs.version_key), list(versions))
+
+    def test_legacy_diagnostic_fixers_are_scoped_to_the_original_pair(self):
+        index = {"a": "Mathlib.A"}
+        self.assertEqual(decl_imports.fixers_for_pair(eval_pairs.VERSIONS[:2], index), decl_imports.FIXERS)
+        self.assertFalse(decl_imports.fixers_for_pair(eval_pairs.VERSIONS[1:3], index))
+        self.assertEqual(decl_imports.add("def x := a", ["Unknown identifier `a`"], None), ("def x := a", []))
+
+    def test_migrates_only_source_verified_target_failures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pair = ("v4.34.0", "v4.34.1")
+            rules = Path(tmp) / "-".join(pair)
+            rules.mkdir()
+            (rules / "renames.jsonl").write_text("")
+            (rules / "modules.jsonl").write_text('{"old":"Mathlib.Old","new":"Mathlib.New"}\n')
+            for version in pair:
+                (rules / f"imports-{version}.json").write_text("{}")
+            rules = eval_pairs.PairRules(rules, pair)
+            self.assertFalse(rules.fixers)
+            source = "import Mathlib.Old\n"
+            ok = eval_pairs.Result("ok")
+            broken = eval_pairs.Result("error", ("1:0: object file does not exist",))
+            calls = []
+
+            def target(module, text):
+                calls.append(text)
+                return ok if text == "import Mathlib.New\n" else broken
+
+            row, migrated = eval_pairs.evaluate("Solutions.X", source, "provided", ok, target, rules)
+            self.assertEqual(calls, [source, migrated])
+            self.assertEqual((row["baseline"], row["status"]), ("error", "fixed_by_rules"))
+            self.assertEqual(eval_pairs.summarize([row])["baseline_error_kinds"], [("missing object", 1)])
+            row, text = eval_pairs.evaluate("Solutions.X", source, "provided", broken, target, rules)
+            self.assertEqual((row["status"], text), ("source_error", None))
+            self.assertEqual(len(calls), 2)
+
+    def test_missing_source_can_use_verified_previous_pair(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            previous = {"Solutions.X": "migrated"}
+            self.assertEqual(eval_pairs.choose_source("Solutions.X", Path(tmp), previous),
+                             ("migrated", "verified_previous_pair"))
+            self.assertEqual(eval_pairs.choose_source("Solutions.Y", Path(tmp), previous), (None, None))
+
+
+class CheckStatementsTests(unittest.TestCase):
+    def test_batch_keeps_verified_prefix_and_checks_remaining_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = [root / "A.lean", root / "B.lean"]
+            for path in paths:
+                path.write_text("import Mathlib\n")
+            batch = list(zip(("A", "B"), paths))
+            with patch.object(check_statements.subprocess, "run",
+                              return_value=SimpleNamespace(stdout='{"module":"A","status":"ok"}\n')), \
+                 patch.object(eval_pairs.LeanCompiler, "__call__", return_value=eval_pairs.Result("timeout")) as fallback:
+                compiler = object.__new__(eval_pairs.LeanCompiler)
+                compiler.lean, compiler.workspace, compiler.env, compiler.timeout = "lean", root, {}, 1
+                rows = check_statements.batch_rows(root, compiler, [batch], 1)
+            fallback.assert_called_once_with("B", "import Mathlib\n")
+            self.assertEqual({m: row["status"] for m, row in rows.items()}, {"A": "ok", "B": "timeout"})
+
+    def test_pinned_tier_projects_only_statement_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "10k-dev.txt"
+            manifest.write_text("Definitions/hex_a/Def_A.lean\n"
+                                "Solutions/hex_b/Sol_B.lean\n"
+                                "Theorems/hex_c/hex_d/Thm_C.lean\n")
+            self.assertEqual(check_statements.statement_manifest(manifest), ["Theorems.hex_c.hex_d.Thm_C"])
+
+    def test_batch_plan_groups_identical_imports_and_rejects_corpus_dependencies(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Theorems").mkdir()
+            modules = ["Theorems.A", "Theorems.B", "Theorems.C"]
+            for module, text in zip(modules, (
+                "import Mathlib\n",
+                "import Mathlib.Data.Nat.Basic\n",
+                "/-\nimport Definitions.Comment\n-/\nimport Mathlib\n",
+            )):
+                (root / eval_pairs.module_path(module)).write_text(text)
+            batches = check_statements.batch_plan(root, modules, 20)
+            self.assertEqual([[m for m, _ in batch] for batch in batches],
+                             [["Theorems.A", "Theorems.C"], ["Theorems.B"]])
+            (root / eval_pairs.module_path(modules[-1])).write_text("import Definitions.Real\n")
+            with self.assertRaisesRegex(ValueError, "corpus import"):
+                check_statements.batch_plan(root, modules, 20)
+
+    def test_counts_only_selected_statements_and_distinguishes_dependency_failure(self):
+        entries = [
+            {"module": "Definitions.X", "status": "error"},
+            {"module": "Theorems.A", "status": "ok"},
+            {"module": "Theorems.B", "status": "blocked", "by": "Definitions.X"},
+        ]
+        modules = ["Theorems.A", "Theorems.B", "Theorems.C"]
+        log = io.StringIO("\n".join(map(json.dumps, entries)))
+        summary = check_statements.summarize(list(check_statements.statement_rows(modules, log)))
+        self.assertEqual((summary["total"], summary["compiled"], summary["not_compiled"]), (3, 1, 2))
+        self.assertEqual(summary["top_reasons"], [
+            {"kind": "blocked", "statements": 1, "examples": ["Theorems.B"]},
+            {"kind": "not_reported", "statements": 1, "examples": ["Theorems.C"]},
+        ])

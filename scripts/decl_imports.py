@@ -15,6 +15,8 @@ def load(rules_dir):
 
 
 def add(text, errs, idx):
+    if not idx:
+        return text, []
     opened = [n for l in re.findall(r"^\s*open (?:scoped )?([^\n]+)", text, re.M)
               for n in l.split() if n[:1].isupper()]
     have = set(re.findall(r"^import (\S+)", text, re.M))
@@ -2197,3 +2199,7 @@ FIXERS = [
     ("pairwise_commute_intro", lambda t, e, i: pairwise_commute_intro(t, e)),
     ("commring_forget2_inst", lambda t, e, i: commring_forget2_inst(t, e)),
 ]
+
+
+def fixers_for_pair(versions, idx):
+    return FIXERS if tuple(versions) == ("v4.33.1", "v4.34.0") and idx else ()

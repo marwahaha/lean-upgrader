@@ -55,6 +55,8 @@ def main():
     ap.add_argument("--mig-src"); ap.add_argument("--pairs"); ap.add_argument("--todo")
     ap.add_argument("--shard", help="K/N: build only the unimported modules with crc32 %% N == K, and their deps")
     ap.add_argument("--log"); ap.add_argument("--timeout", type=int, default=900)
+    ap.add_argument("--log-cached", action="store_true", help="include reused .olean modules in the log")
+    ap.add_argument("--keep-unchanged", action="store_true", help="skip migration rules for unchanged successes")
     ap.add_argument("--fd-budget", type=int, default=100000)
     ap.add_argument("--stagger", type=float, default=0.3, help="seconds between process starts once file-nr passes half of --fd-budget")
     a = ap.parse_args()
@@ -65,11 +67,27 @@ def main():
     env["LEAN_PATH"] = out + ":" + lp
 
     t0 = time.time(); deps = {}
-    for t in a.targets:
-        d = os.path.join(src, t)
-        for fn in os.listdir(d):
-            if fn.endswith(".lean"):
-                deps[f"{t}.{fn[:-5]}"] = imports(os.path.join(d, fn))
+    if a.only and not a.shard:
+        seen = set()
+        with open(a.only) as paths:
+            todo = [l.strip()[:-5].replace("/", ".") for l in paths if l.strip()]
+        while todo:
+            m = todo.pop()
+            if m in seen or m.split(".")[0] not in a.targets:
+                continue
+            seen.add(m)
+            source = os.path.join(src, *m.split(".")) + ".lean"
+            if os.path.isfile(source):
+                deps[m] = imports(source)
+                todo.extend(deps[m])
+    else:
+        for t in a.targets:
+            d = os.path.join(src, t)
+            for directory, _, files in os.walk(d):
+                for fn in files:
+                    if fn.endswith(".lean"):
+                        path = os.path.join(directory, fn)
+                        deps[os.path.relpath(path, src)[:-5].replace(os.sep, ".")] = imports(path)
     print(f"scanned {len(deps)} modules in {time.time()-t0:.0f}s", file=sys.stderr, flush=True)
     roots = None
     if a.only:
@@ -110,10 +128,12 @@ def main():
         from apply_rules import Rules, apply, rule_versions
         rules = Rules(a.migrate, {"removed_alias", "new_deprecation", "type_match"})
         from import_closure import restore
-        ip = [os.path.join(a.migrate, f"imports-{v}.json") for v in rule_versions(a.migrate)]
+        versions = rule_versions(a.migrate)
+        ip = [os.path.join(a.migrate, f"imports-{v}.json") for v in versions]
         imp = tuple(json.load(open(q)) for q in ip) if all(map(os.path.exists, ip)) else None
         import decl_imports
         didx = decl_imports.load(a.migrate)
+        fixers = decl_imports.fixers_for_pair(versions, didx)
         mig = os.path.abspath(a.mig_src)
         pairs = open(a.pairs or os.path.join(out, "pairs.jsonl"), "a"); todo = open(a.todo or os.path.join(out, "todo.jsonl"), "a")
     ARTS = (".olean", ".ilean", ".olean.server", ".olean.private")
@@ -160,6 +180,8 @@ def main():
             for ext in ARTS:
                 try: os.remove(pre + ext)
                 except FileNotFoundError: pass
+        if code < -1:
+            return "infrastructure", round(time.time() - t, 2), errs or [f"Lean exited {code}"]
         return ("ok" if ok else ("timeout" if code == -1 else "error")), round(time.time() - t, 2), errs
 
     def build(m):
@@ -174,6 +196,8 @@ def main():
         before = open(srcp(m), newline="").read()
         open(dst, "w").write(before)
         st0, secs, errs0 = lean_run(m, mig, path(m, ""))
+        if a.keep_unchanged and st0 == "ok":
+            return m, "unchanged_ok", secs, [], None
         fixed, edits, _ = apply(before, rules)
         source = "rules"
         ov = a.overrides and os.path.join(a.overrides, *m.split(".")) + ".lean"
@@ -202,7 +226,7 @@ def main():
                 text, added = decl_imports.add(text, errs1, didx)
                 kind, dropped = "decl_imports", []
                 if not added:
-                    for kind, fx in decl_imports.FIXERS:
+                    for kind, fx in fixers:
                         new, dropped = fx(text, errs1, didx)
                         key = (kind, hash(new))
                         if dropped and new != text and key not in tried:
@@ -237,7 +261,7 @@ def main():
                 if extra and "pair" in extra: pairs.write(json.dumps(extra["pair"]) + "\n")
                 if extra and "todo" in extra: todo.write(json.dumps(extra["todo"]) + "\n")
                 done += 1; counts[st] = counts.get(st, 0) + 1
-                if st != "cached":
+                if st != "cached" or a.log_cached:
                     log.write(json.dumps({"module": m, "status": st, "seconds": secs, "errors": errs}) + "\n")
                 if st in ("ok", "cached", "unchanged_ok", "ok_cleaned", "unchanged_ok_rules_broke") or st.startswith("fixed_by_"):
                     for r in rdeps[m]:
