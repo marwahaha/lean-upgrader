@@ -17,7 +17,7 @@ class SiteLinks(HTMLParser):
         self.table_id = None
         self.in_column_header = False
         self.selects = {}
-        self.tier_headers = []
+        self.tier_details = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -32,7 +32,7 @@ class SiteLinks(HTMLParser):
         if tag == "select":
             self.selects[attrs.get("id")] = attrs.get("aria-label")
         if "data-tier" in attrs:
-            self.tier_headers.append(attrs["data-tier"])
+            self.tier_details.append((attrs["data-tier"], self.in_column_header))
         if tag in {"a", "link", "script"}:
             target = attrs.get("src" if tag == "script" else "href")
             if target and "://" not in target:
@@ -63,10 +63,12 @@ class ContestSiteTests(unittest.TestCase):
         page.feed((SITE / "index.html").read_text(encoding="utf-8"))
         self.assertEqual(page.column_headers, {
             "tier-table": [
-                "Ruleset", "Small", "Medium", "Large", "Full", "Compute GPU-hours",
-                "Report", "LLM cost tokens + $",
+                "Ruleset", "Small", "Medium", "Large", "Full", "Compute",
+                "Report", "LLM cost",
             ],
         })
+        self.assertIn("tier-details", page.ids)
+        self.assertEqual(page.tier_details, [("1k", False), ("10k", False), ("100k", False), ("full", False)])
 
     def test_upgrade_dropdown_and_data_shape(self):
         page = SiteLinks()
@@ -86,12 +88,12 @@ class ContestSiteTests(unittest.TestCase):
                 self.assertEqual(upgrade["id"], f"{source}-{target}")
                 pin = f"Use Lean and Mathlib {source} on the source and {target} on the target."
                 self.assertIn(pin, upgrade["rules"])
-                self.assertEqual(list(upgrade["tiers"]["entries"]), page.tier_headers)
+                self.assertEqual(list(upgrade["tiers"]["entries"]), [tier for tier, _ in page.tier_details])
                 if index:
                     self.assertEqual(upgrade["rules"], [pin])
                     self.assertIsNone(upgrade["tiers"]["summary"])
                     self.assertEqual(upgrade["tiers"]["entries"], {
-                        tier: {"files": None, "manifest": None} for tier in page.tier_headers
+                        tier: {"files": None, "manifest": None} for tier, _ in page.tier_details
                     })
         upgrade = upgrades[0]
         self.assertTrue((SITE.parent / "rules" / upgrade["id"]).is_dir())
