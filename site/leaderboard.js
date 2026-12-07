@@ -28,6 +28,7 @@ function percentage(value) {
 
 const tierLabels = { "1k": "Small", "10k": "Medium", "100k": "Large", full: "Full" };
 const count = value => value.toLocaleString("en-US");
+const practiceSource = "v4.33.1";
 let compileCounts = {};
 
 function renderPracticeRow(scores) {
@@ -110,7 +111,7 @@ function renderRuleset({ name, description, uses_model, results: { scores, compu
   return row;
 }
 
-function renderUpgrade({ id, to, rules, rulesets, tiers, notes, model }, tier) {
+function renderUpgrade({ id, from, to, rules, rulesets, tiers, notes, model }, tier) {
   upgradeSelect.value = id;
   const { files, manifest, sample, statementModules, corpusCounts } = tiers.entries[tier];
   const categoryCounts = sample ?? corpusCounts;
@@ -129,7 +130,7 @@ function renderUpgrade({ id, to, rules, rulesets, tiers, notes, model }, tier) {
     header.textContent = value == null ? "TBD" : count(value);
   }
   const rows = rulesets.map(row => renderRuleset(row, tier));
-  const practiceScores = compileCounts[`${tier}-dev`]?.[to];
+  const practiceScores = from === practiceSource ? compileCounts[`${tier}-dev`]?.[to] : undefined;
   if (practiceScores) rows.push(renderPracticeRow(practiceScores));
   tierRows.replaceChildren(...rows);
   if (tiers.summary) {

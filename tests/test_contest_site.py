@@ -1,4 +1,6 @@
 import json
+import shutil
+import subprocess
 import unittest
 from html.parser import HTMLParser
 from itertools import combinations
@@ -81,6 +83,41 @@ class ContestSiteTests(unittest.TestCase):
             ("1k", "radio", True), ("10k", "radio", False),
             ("100k", "radio", False), ("full", "radio", False),
         ])
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node.js to exercise the leaderboard")
+    def test_practice_results_only_apply_to_the_published_source(self):
+        subprocess.run(["node", "-e", """
+            const assert = require("node:assert/strict");
+            const fs = require("node:fs");
+            const vm = require("node:vm");
+            const {upgrades} = require("./leaderboard.json");
+            const node = () => ({append() {}, removeAttribute() {}, querySelector: lookup,
+                querySelectorAll: () => [], replaceChildren() {}});
+            const elements = new Map();
+            function lookup(selector) {
+                if (!elements.has(selector)) elements.set(selector, node());
+                return elements.get(selector);
+            }
+            let rows;
+            lookup("#tier-table tbody").replaceChildren = (...value) => { rows = value; };
+            lookup("#leaderboard-results").querySelectorAll = () => [
+                {dataset: {category: "proofs"}},
+            ];
+            const context = vm.createContext({
+                document: {querySelector: lookup, createElement: node},
+                fetch: () => new Promise(() => {}),
+            });
+            vm.runInContext(fs.readFileSync("leaderboard.js", "utf8"), context);
+            const {renderProgress, renderUpgrade} = context;
+            renderProgress({compile_counts: {"1k-dev": {"v4.35.0": {
+                proofs: {passed: 63, total: 70},
+            }}}});
+            for (const from of ["v4.33.1", "v4.34.0", "v4.34.1"]) {
+                const upgrade = upgrades.find(pair => pair.from === from && pair.to === "v4.35.0");
+                renderUpgrade(upgrade, "1k");
+                assert.equal(rows.length, upgrade.rulesets.length + Number(from === "v4.33.1"), from);
+            }
+        """], cwd=SITE, check=True)
 
     def test_upgrade_dropdown_and_data_shape(self):
         page = SiteLinks()
