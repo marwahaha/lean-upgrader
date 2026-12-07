@@ -51,6 +51,14 @@ class SiteLinks(HTMLParser):
 
 
 class ContestSiteTests(unittest.TestCase):
+    def test_progress_line_is_below_the_table_and_has_a_public_feed(self):
+        page = (SITE / "index.html").read_text(encoding="utf-8")
+        self.assertLess(page.index("</table>"), page.index('id="eval-progress"'))
+        data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
+        self.assertTrue(data["progressSource"].startswith(
+            "https://raw.githubusercontent.com/marwahaha/universal-lean-adapter/"))
+        self.assertTrue(data["progressSource"].endswith("/site/leaderboard.json"))
+
     def test_leaderboard_uses_report_card_columns(self):
         page = SiteLinks()
         page.feed((SITE / "index.html").read_text(encoding="utf-8"))
