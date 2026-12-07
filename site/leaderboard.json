@@ -1,58 +1,59 @@
 {
-  "groups": [
+  "methods": [
     {
-      "title": "Baseline leaderboard",
-      "rows": [
-        {
-          "entry": "Do nothing",
-          "method": "Compile the unchanged sources on the target.",
-          "hiddenTestPercent": null,
-          "reference": null
-        },
-        {
-          "entry": "Rules",
-          "method": "Apply deterministic migrations and compiler-error fixes.",
-          "hiddenTestPercent": null,
-          "reference": {
-            "percent": 64.8,
-            "scope": "116 / 179 held-out evaluation files; no overrides",
-            "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
-          }
-        },
-        {
-          "entry": "Rules + model",
-          "method": "Use a model to repair remaining failures.",
-          "hiddenTestPercent": null,
-          "reference": {
-            "percent": 89,
-            "scope": "170 / 190 files sampled from one corpus shard",
-            "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
-          }
-        }
-      ]
+      "method": "Do nothing",
+      "scores": { "10k": null, "100k": null, "full": null },
+      "cost": null
     },
     {
-      "title": "Corpus migration results",
-      "rows": [
-        {
-          "entry": "Lean Upgrader · Shard 2",
-          "hiddenTestPercent": null,
-          "reference": {
-            "percent": 98.2,
-            "scope": "Formalpedia shard 2",
-            "source": "Corpus run"
-          }
-        },
-        {
-          "entry": "Lean Upgrader · Shard 3",
-          "hiddenTestPercent": null,
-          "reference": {
-            "percent": 98.8,
-            "scope": "Formalpedia shard 3",
-            "source": "Corpus run"
-          }
-        }
-      ]
+      "method": "Rules",
+      "scores": { "10k": null, "100k": null, "full": null },
+      "cost": null
+    },
+    {
+      "method": "Rules + model (one pass)",
+      "scores": { "10k": null, "100k": null, "full": null },
+      "cost": null
+    },
+    {
+      "method": "Rules + model (fixed budget)",
+      "scores": { "10k": null, "100k": null, "full": null },
+      "cost": null
+    }
+  ],
+  "referenceRuns": [
+    {
+      "method": "Rules",
+      "passed": 116,
+      "total": 179,
+      "percent": 64.8,
+      "scope": "179-file held-out set; no overrides",
+      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
+    },
+    {
+      "method": "Rules",
+      "passed": 160,
+      "total": 190,
+      "scope": "190-file shard sample, rules and fixers",
+      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
+    },
+    {
+      "method": "Rules + model",
+      "passed": 170,
+      "total": 190,
+      "percent": 89,
+      "scope": "Same shard sample; 8 candidates each on 25 residual files",
+      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
+    },
+    {
+      "method": "Lean Upgrader · Shard 2",
+      "percent": 98.2,
+      "scope": "Formalpedia corpus run"
+    },
+    {
+      "method": "Lean Upgrader · Shard 3",
+      "percent": 98.8,
+      "scope": "Formalpedia corpus run"
     }
   ]
 }

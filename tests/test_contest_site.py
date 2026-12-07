@@ -12,14 +12,18 @@ class SiteLinks(HTMLParser):
         super().__init__()
         self.ids = set()
         self.targets = []
-        self.column_headers = []
+        self.column_headers = {}
+        self.table_id = None
         self.in_column_header = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "table":
+            self.table_id = attrs.get("id")
+            self.column_headers[self.table_id] = []
         if tag == "th" and attrs.get("scope") == "col":
             self.in_column_header = True
-            self.column_headers.append("")
+            self.column_headers[self.table_id].append("")
         if "id" in attrs:
             self.ids.add(attrs["id"])
         if tag in {"a", "link", "script"}:
@@ -29,18 +33,33 @@ class SiteLinks(HTMLParser):
 
     def handle_data(self, data):
         if self.in_column_header:
-            self.column_headers[-1] += data
+            self.column_headers[self.table_id][-1] += data
 
     def handle_endtag(self, tag):
         if tag == "th":
             self.in_column_header = False
+        if tag == "table":
+            self.table_id = None
 
 
 class ContestSiteTests(unittest.TestCase):
-    def test_leaderboard_uses_three_compact_columns(self):
+    def test_leaderboard_has_separate_tier_and_reference_tables(self):
         page = SiteLinks()
         page.feed((SITE / "index.html").read_text(encoding="utf-8"))
-        self.assertEqual([label.strip() for label in page.column_headers], ["Method", "Score", "Source"])
+        self.assertEqual(page.column_headers, {
+            "tier-table": ["Method", "10k", "100k", "Full DB (~1.13M files)", "Cost"],
+            "reference-table": ["Method", "Result", "Run"],
+        })
+
+    def test_unpublished_tier_scores_and_costs_are_not_populated(self):
+        data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
+        self.assertEqual([row["method"] for row in data["methods"]], [
+            "Do nothing", "Rules", "Rules + model (one pass)", "Rules + model (fixed budget)",
+        ])
+        for row in data["methods"]:
+            with self.subTest(method=row["method"]):
+                self.assertEqual(row["scores"], {"10k": None, "100k": None, "full": None})
+                self.assertIsNone(row["cost"])
 
     def test_local_navigation_and_assets(self):
         links = SiteLinks()
@@ -54,20 +73,23 @@ class ContestSiteTests(unittest.TestCase):
 
     def test_reference_scores_include_scope_and_provenance(self):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
-        rows = {row["entry"]: row for group in data["groups"] for row in group["rows"]}
-        self.assertIsNone(rows["Do nothing"]["reference"])
-        for entry, expected in {
-            "Rules": round(116 / 179 * 100, 1),
-            "Rules + model": 89,
-            "Lean Upgrader · Shard 2": 98.2,
-            "Lean Upgrader · Shard 3": 98.8,
-        }.items():
-            with self.subTest(entry=entry):
-                reference = rows[entry]["reference"]
-                self.assertEqual(reference["percent"], expected)
+        rows = data["referenceRuns"]
+        self.assertEqual([
+            (row["method"], row.get("passed"), row.get("total"), row.get("percent")) for row in rows
+        ], [
+            ("Rules", 116, 179, round(116 / 179 * 100, 1)),
+            ("Rules", 160, 190, None),
+            ("Rules + model", 170, 190, 89),
+            ("Lean Upgrader · Shard 2", None, None, 98.2),
+            ("Lean Upgrader · Shard 3", None, None, 98.8),
+        ])
+        self.assertIn("8 candidates each on 25 residual files", rows[2]["scope"])
+        for reference in rows:
+            with self.subTest(method=reference["method"], scope=reference["scope"]):
                 self.assertTrue(reference["scope"])
-                if entry.startswith("Lean Upgrader"):
-                    self.assertEqual(reference["source"], "Corpus run")
+                if reference["method"].startswith("Lean Upgrader"):
+                    self.assertNotIn("source", reference)
+                    self.assertEqual(reference["scope"], "Formalpedia corpus run")
                 else:
                     self.assertTrue(reference["source"].startswith(
                         "https://github.com/marwahaha/universal-lean-adapter/"
