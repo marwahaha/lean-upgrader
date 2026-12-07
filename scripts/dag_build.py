@@ -58,6 +58,7 @@ def main():
     ap.add_argument("--shard", help="K/N: build only the unimported modules with crc32 %% N == K, and their deps")
     ap.add_argument("--log"); ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--log-cached", action="store_true", help="include reused .olean modules in the log")
+    ap.add_argument("--source-overlay", type=Path, help="read normalized source files from this directory when present")
     ap.add_argument("--keep-unchanged", action="store_true", help="skip migration rules for unchanged successes")
     ap.add_argument("--omit-ilean", action="store_true", help="do not write editor artifacts")
     ap.add_argument("--min-free-gib", type=int, default=0, help="stop launching builds below this free disk space")
@@ -125,7 +126,6 @@ def main():
         for d in ds:
             if d in rdeps: rdeps[d].append(m)
     path = lambda m, ext: os.path.join(out, *m.split(".")) + ext
-    srcp = lambda m: os.path.join(src, *m.split(".")) + ".lean"
     log = open(a.log or os.path.join(out, "build.jsonl"), "a")
     state, pending, ready = {}, {}, []
     for m, ds in deps.items():
@@ -217,12 +217,14 @@ def main():
             if provenance.is_file():
                 return m, provenance.read_text(), 0, [], None
         os.makedirs(os.path.dirname(path(m, "")), exist_ok=True)
+        relative = Path(*m.split(".")).with_suffix(".lean")
+        source_root = a.source_overlay if a.source_overlay and (a.source_overlay / relative).is_file() else src
         if not rules:
-            st, secs, errs = lean_run(m, src, path(m, ""))
+            st, secs, errs = lean_run(m, source_root, path(m, ""))
             return m, st, secs, errs[:5], None
         dst = os.path.join(mig, *m.split(".")) + ".lean"
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        before = open(srcp(m), newline="").read()
+        before = open(Path(source_root) / relative, newline="").read()
         open(dst, "w").write(before)
         st0, secs, errs0 = lean_run(m, mig, path(m, ""))
         if a.keep_unchanged and st0 == "ok":

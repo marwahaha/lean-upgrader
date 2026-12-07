@@ -76,6 +76,12 @@ The driver updates its Markdown and CSV after each completed build and writes a
 `DONE` marker on completion. It reuses unchanged dependency builds across tiers
 and stages. Resume only with the same pinned corpus, toolchains and manifests.
 The time gate extrapolates statement-check timing, not proof migration timing.
+
+Before each build, the driver stages copies of files whose unsharded
+`open private … from Definitions.Def_…` references resolve to exactly one
+sharded module in their import closure. All versions and baselines use the same
+normalization. The pinned source files stay unchanged; ambiguous or missing
+matches stay untouched and are counted in the stage log.
 The driver skips editor artifacts and stops launching compilation below its
 free disk floor (5 GiB by default). To reuse cached Mathlib workspaces without
 running Lake in them, add `--read-only-workspaces`.

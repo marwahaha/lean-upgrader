@@ -146,13 +146,51 @@ class EvalPairsTests(unittest.TestCase):
 
             def compile_stage(cmd, **kwargs):
                 self.assertTrue(output.is_dir())
+                overlay = Path(cmd[cmd.index("--source-overlay") + 1])
+                self.assertIn("from Definitions.hex_ab.hex_cd.Def_X",
+                              (overlay / "Solutions" / "X.lean").read_text())
                 Path(cmd[cmd.index("--log") + 1]).write_text('{"module":"Solutions.X","status":"error"}\n')
 
             (root / "Solutions").mkdir()
-            (root / "Solutions" / "X.lean").touch()
+            (root / "Solutions" / "X.lean").write_text(
+                "import Definitions.hex_ab.hex_cd.Def_X\nopen private x from Definitions.Def_X\n")
+            definition = root / "Definitions" / "hex_ab" / "hex_cd" / "Def_X.lean"
+            definition.parent.mkdir(parents=True)
+            definition.touch()
             with patch.object(run_report_card.subprocess, "run", side_effect=compile_stage):
                 run_report_card.build(args, "1k", "Rules", "stage", "v4.34.0", ["Solutions.X"],
                                       output, root / "rules")
+
+    def test_normalizes_only_unique_imported_open_private_modules_in_staging(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, overlay = Path(tmp) / "src", Path(tmp) / "overlay"
+            one = "Definitions.hex_01.hex_02.Def_Unique"
+            other = "Definitions.hex_03.hex_04.Def_Unique"
+            duplicates = ["Definitions.hex_10.hex_11.Def_Duplicate", "Definitions.hex_12.hex_13.Def_Duplicate"]
+            stale = (
+                f"import {one}\n" + "".join(f"import {d}\n" for d in duplicates)
+                + "open private x x.y\n  from Definitions.Def_Unique -- keep comment\n"
+                + "open private x from Definitions.Def_Duplicate\n"
+                + "open private x from Definitions.Def_Missing\n"
+                + "open private x from Definitions.Def_Legitimate\n"
+                + "-- open private x from Definitions.Def_Unique\n"
+                + "/-\nopen private x from Definitions.Def_Unique\n-/\n"
+                + "def text := \"open private x from Definitions.Def_Unique\"\n"
+            )
+            sources = {"Solutions.X": stale, "Solutions.Y": f"import {other}\n",
+                       one: "", other: "", "Definitions.Def_Legitimate": "",
+                       **dict.fromkeys(duplicates, "")}
+            for module, text in sources.items():
+                path = src / eval_pairs.module_path(module)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            deps = run_report_card.prepare(src, ["Solutions.X", "Solutions.Y"], None, 0)
+            stats = run_report_card.normalize_private_modules(src, deps, overlay)
+            self.assertEqual(stats, {"rewritten_files": 1, "unresolved_references": 2})
+            self.assertEqual((overlay / "Solutions/X.lean").read_text(),
+                             stale.replace("from Definitions.Def_Unique --", f"from {one} --", 1))
+            self.assertEqual((src / "Solutions/X.lean").read_text(), stale)
+            self.assertFalse((overlay / "Solutions/Y.lean").exists())
 
     def test_runs_only_adjacent_pairs_in_order(self):
         self.assertEqual(eval_pairs.upgrade_pairs(eval_pairs.VERSIONS), [

@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -15,12 +16,18 @@ import time
 from urllib.parse import quote
 from urllib.request import urlopen
 
+from apply_rules import IDENT, code_spans
 from check_statements import statement_manifest, summarize as statement_summary
 from dag_build import imports
 from eval_pairs import MODULE, REPO, VERSIONS, module_path, upgrade_pairs
 
 
 PASS = {"ok", "cached", "unchanged_ok"}
+SHARDED_DEFINITION = re.compile(r"Definitions\.hex_[0-9a-f]{2}\.hex_[0-9a-f]{2}\.(Def_\w+)")
+OPEN_PRIVATE = re.compile(
+    rf"^[ \t]*open[ \t]+private\s+(?:{IDENT.pattern}\s+)+?from\s+"
+    r"(?P<module>Definitions\.(?P<basename>Def_\w+))(?![\w.'!?])", re.M
+)
 COLUMNS = ("Version or pair", "Tier", "Statements", "Statement compiles", "Proofs",
            "Proof compiles", "Eligible proofs", "Proofs unchanged with migrated dependencies",
            "Proofs fixed by rules", "Proofs still failing",
@@ -42,7 +49,7 @@ def proof_manifest(path):
 
 def prepare(src, modules, raw_root, min_free_gib):
     pending = set(modules)
-    seen = set()
+    dependencies = {}
 
     def fetch(module):
         rel = module_path(module)
@@ -62,11 +69,57 @@ def prepare(src, modules, raw_root, min_free_gib):
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         while pending:
-            seen.update(pending)
-            for deps in pool.map(fetch, sorted(pending)):
+            batch = sorted(pending)
+            for module, deps in zip(batch, pool.map(fetch, batch)):
+                dependencies[module] = deps
                 pending.update(deps)
-            pending.difference_update(seen)
-    return len(seen)
+            pending.difference_update(dependencies)
+    return dependencies
+
+
+def normalize_private_modules(src, dependencies, overlay):
+    def reachable(module):
+        seen, pending = set(), list(dependencies[module])
+        while pending:
+            dep = pending.pop()
+            if dep not in seen:
+                seen.add(dep)
+                pending.extend(dependencies[dep])
+        return seen
+
+    names = {module: match[1] for module in dependencies
+             if (match := SHARDED_DEFINITION.fullmatch(module))}
+    stats = {"rewritten_files": 0, "unresolved_references": 0}
+    for module in sorted(dependencies):
+        rel = module_path(module)
+        dest = overlay / rel
+        with (src / rel).open(encoding="utf-8", newline="") as stream:
+            text = stream.read()
+        edits = []
+        if "Definitions.Def_" in text:
+            candidates = None
+            for start, end in code_spans(text):
+                for match in OPEN_PRIVATE.finditer(text, start, end):
+                    basename = match["basename"]
+                    if (src / "Definitions" / f"{basename}.lean").is_file():
+                        continue
+                    if candidates is None:
+                        candidates = {}
+                        for imported in reachable(module):
+                            if imported in names:
+                                candidates.setdefault(names[imported], []).append(imported)
+                    choices = candidates.get(basename, [])
+                    if len(choices) != 1:
+                        stats["unresolved_references"] += 1
+                        continue
+                    edits.append((*match.span("module"), choices[0]))
+        if edits:
+            for start, end, replacement in reversed(edits):
+                text = text[:start] + replacement + text[end:]
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(text.encode("utf-8"))
+            stats["rewritten_files"] += 1
+    return stats
 
 
 def read_build(log, modules, *, migration=False):
@@ -109,9 +162,16 @@ def build(args, tier, stage, key, version, modules, output, rules=None):
         saved = json.loads(result.read_text())
         if saved["modules"] != modules:
             raise ValueError(f"refusing to reuse changed manifest: {key}")
-        if not rules or saved.get("rule_provenance"):
+        if "source_normalization" in saved and (not rules or saved.get("rule_provenance")):
             return saved
-    count = prepare(args.src, modules, args.raw_root, args.min_free_gib)
+    closure = prepare(args.src, modules, args.raw_root, args.min_free_gib)
+    count = len(closure)
+    overlay = dest / "normalized"
+    if overlay.is_dir():
+        shutil.rmtree(overlay)
+    normalization = normalize_private_modules(args.src, closure, overlay)
+    print(f"{key}: normalized {normalization['rewritten_files']} source files; "
+          f"{normalization['unresolved_references']} unresolved private-module references", flush=True)
     print(f"{key}: {len(modules)} roots, {count} modules including dependencies", flush=True)
     roots = dest / "modules.txt"
     roots.write_text("".join(f"{module_path(m)}\n" for m in modules))
@@ -126,6 +186,8 @@ def build(args, tier, stage, key, version, modules, output, rules=None):
            "--fd-budget", str(args.fd_budget), "--min-free-gib", str(args.min_free_gib)]
     if args.read_only_workspaces:
         cmd += ["--read-only-workspace"]
+    if normalization["rewritten_files"]:
+        cmd += ["--source-overlay", str(overlay)]
     if rules:
         cmd += ["--migrate", str(rules), "--mig-src", str(dest / "migrated"), "--keep-unchanged"]
     started = time.monotonic()
@@ -154,7 +216,8 @@ def build(args, tier, stage, key, version, modules, output, rules=None):
         rows = read_build(log, modules, migration=bool(rules))
     else:
         rows = {}
-    saved = {"modules": modules, "rows": rows, "seconds": round(time.monotonic() - started, 2)}
+    saved = {"modules": modules, "rows": rows, "seconds": round(time.monotonic() - started, 2),
+             "source_normalization": normalization}
     if rules:
         saved["rule_provenance"] = True
     temporary = result.with_suffix(".partial")
@@ -211,6 +274,7 @@ def main():
     cache = args.reuse_unchanged or args.out / "unchanged"
     rows = []
     notes = ["Statements use the exported theorem stubs; proofs use the original solution files.",
+             "Source preparation repairs uniquely resolvable unsharded private-module references before all baselines.",
              "Migration grades below are compilation only, not trusted statement/axiom grades."]
     active = []
     prior = None
