@@ -50,7 +50,7 @@ tr > :last-child { padding-right: 0; }
 
 .table-wrap { overflow-x: auto; }
 #tier-table { min-width: 37rem; }
-#corpus-runs { margin-top: .55rem; font-size: .8rem; }
+#eval-progress, #corpus-runs { margin-top: .55rem; font-size: .8rem; }
 .methodology, .submit { margin-top: 1.5rem; font-size: .875rem; }
 h2 { font-size: .95rem; }
 .methodology p { margin-top: .35rem; }
