@@ -31,6 +31,7 @@ h1 { font-size: clamp(1.55rem, 5vw, 2.25rem); line-height: 1.2; letter-spacing: 
 h1 + p { margin-top: .5rem; }
 a { color: var(--accent); text-underline-offset: .17em; }
 a:hover { text-decoration-thickness: 2px; }
+select { font: inherit; color: var(--text); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 main { margin-top: 1.5rem; }
@@ -43,20 +44,19 @@ tbody th { font-weight: 620; }
 tr > :first-child { padding-left: 0; }
 tr > :last-child { padding-right: 0; }
 #tier-table :is(th, td):not(:first-child) { text-align: center; }
+#tier-table thead th:first-child { min-width: 11rem; }
 #tier-table thead small { display: block; font-size: .75rem; font-weight: 400; }
-#tier-table tbody td, .reference-result { font-variant-numeric: tabular-nums; }
+#tier-table tbody td { font-variant-numeric: tabular-nums; }
 
-.references, .methodology, .submit { margin-top: 1.5rem; font-size: .875rem; }
-.references { color: var(--muted); }
-.references table { font-size: .8rem; margin-top: .25rem; }
-.references th, .references td { padding-top: .35rem; padding-bottom: .35rem; }
-.references a { color: inherit; }
-.reference-result { white-space: nowrap; }
+.table-wrap { overflow-x: auto; }
+#tier-table { min-width: 37rem; }
+#corpus-runs { margin-top: .55rem; font-size: .8rem; }
+.methodology, .submit { margin-top: 1.5rem; font-size: .875rem; }
 h2 { font-size: .95rem; }
 .methodology p { margin-top: .35rem; }
+.methodology ul { margin: .35rem 0 0; padding-left: 1.15rem; }
 
 @media (max-width: 36rem) {
   body { padding-inline: .85rem; }
   th, td { padding-inline: .35rem; }
-  .reference-result { white-space: normal; }
 }

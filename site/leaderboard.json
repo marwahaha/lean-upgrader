@@ -1,59 +1,473 @@
 {
-  "methods": [
+  "upgrades": [
     {
-      "method": "Do nothing",
-      "scores": { "10k": null, "100k": null, "full": null },
-      "cost": null
+      "id": "v4.33.1-v4.34.0",
+      "from": "v4.33.1",
+      "to": "v4.34.0",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.33.1 on the source and v4.34.0 on the target.",
+        "Edit imports and proofs, not statements. Files must compile without new sorry, admit, axioms, or other forbidden constructs.",
+        "Default limits: 15 min per compile (45 min for a dependency-build retry); 60 min per model batch."
+      ],
+      "tiers": {
+        "summary": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/summary.json",
+        "entries": {
+          "1k": { "files": 1000, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/1k-dev.txt" },
+          "10k": { "files": 10000, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/10k-dev.txt" },
+          "100k": { "files": 100000, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/100k-dev.txt" },
+          "full": { "files": 2419909, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": "268db08ca1266b03021b26c46e19d85cadcc5059",
+          "description": "Apply the checked-in migration pack and compiler-error fixers, without overrides.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": "268db08ca1266b03021b26c46e19d85cadcc5059",
+          "description": "Run the same rules and fixers, then try model repairs.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": "268db08ca1266b03021b26c46e19d85cadcc5059",
+          "description": "Run the same rules and fixers, then try model repairs.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": {
+        "corpusRuns": [
+          { "shard": 2, "percent": 98.2 },
+          { "shard": 3, "percent": 98.8 }
+        ]
+      }
     },
     {
-      "method": "Rules",
-      "scores": { "10k": null, "100k": null, "full": null },
-      "cost": null
+      "id": "v4.33.1-v4.34.1",
+      "from": "v4.33.1",
+      "to": "v4.34.1",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.33.1 on the source and v4.34.1 on the target."
+      ],
+      "tiers": {
+        "summary": null,
+        "entries": {
+          "1k": { "files": null, "manifest": null },
+          "10k": { "files": null, "manifest": null },
+          "100k": { "files": null, "manifest": null },
+          "full": { "files": null, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": null,
+          "description": "Migration pack and compiler-error fixers not yet pinned for this pair.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": { "corpusRuns": [] }
     },
     {
-      "method": "Rules + model (one pass)",
-      "scores": { "10k": null, "100k": null, "full": null },
-      "cost": null
+      "id": "v4.33.1-v4.35.0",
+      "from": "v4.33.1",
+      "to": "v4.35.0",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.33.1 on the source and v4.35.0 on the target."
+      ],
+      "tiers": {
+        "summary": null,
+        "entries": {
+          "1k": { "files": null, "manifest": null },
+          "10k": { "files": null, "manifest": null },
+          "100k": { "files": null, "manifest": null },
+          "full": { "files": null, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": null,
+          "description": "Migration pack and compiler-error fixers not yet pinned for this pair.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": { "corpusRuns": [] }
     },
     {
-      "method": "Rules + model (fixed budget)",
-      "scores": { "10k": null, "100k": null, "full": null },
-      "cost": null
-    }
-  ],
-  "referenceRuns": [
-    {
-      "method": "Rules",
-      "passed": 116,
-      "total": 179,
-      "percent": 64.8,
-      "scope": "179-file held-out set; no overrides",
-      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
+      "id": "v4.34.0-v4.34.1",
+      "from": "v4.34.0",
+      "to": "v4.34.1",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.34.0 on the source and v4.34.1 on the target."
+      ],
+      "tiers": {
+        "summary": null,
+        "entries": {
+          "1k": { "files": null, "manifest": null },
+          "10k": { "files": null, "manifest": null },
+          "100k": { "files": null, "manifest": null },
+          "full": { "files": null, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": null,
+          "description": "Migration pack and compiler-error fixers not yet pinned for this pair.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": { "corpusRuns": [] }
     },
     {
-      "method": "Rules",
-      "passed": 160,
-      "total": 190,
-      "scope": "190-file shard sample, rules and fixers",
-      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
+      "id": "v4.34.0-v4.35.0",
+      "from": "v4.34.0",
+      "to": "v4.35.0",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.34.0 on the source and v4.35.0 on the target."
+      ],
+      "tiers": {
+        "summary": null,
+        "entries": {
+          "1k": { "files": null, "manifest": null },
+          "10k": { "files": null, "manifest": null },
+          "100k": { "files": null, "manifest": null },
+          "full": { "files": null, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": null,
+          "description": "Migration pack and compiler-error fixers not yet pinned for this pair.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": { "corpusRuns": [] }
     },
     {
-      "method": "Rules + model",
-      "passed": 170,
-      "total": 190,
-      "percent": 89,
-      "scope": "Same shard sample; 8 candidates each on 25 residual files",
-      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
-    },
-    {
-      "method": "Lean Upgrader · Shard 2",
-      "percent": 98.2,
-      "scope": "Formalpedia corpus run"
-    },
-    {
-      "method": "Lean Upgrader · Shard 3",
-      "percent": 98.8,
-      "scope": "Formalpedia corpus run"
+      "id": "v4.34.1-v4.35.0",
+      "from": "v4.34.1",
+      "to": "v4.35.0",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.34.1 on the source and v4.35.0 on the target."
+      ],
+      "tiers": {
+        "summary": null,
+        "entries": {
+          "1k": { "files": null, "manifest": null },
+          "10k": { "files": null, "manifest": null },
+          "100k": { "files": null, "manifest": null },
+          "full": { "files": null, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": null,
+          "description": "Migration pack and compiler-error fixers not yet pinned for this pair.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": { "corpusRuns": [] }
     }
   ]
 }

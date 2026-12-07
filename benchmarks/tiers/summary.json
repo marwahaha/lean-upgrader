@@ -1,0 +1,55 @@
+{
+  "corpus": "https://github.com/prove2me/formalpedia",
+  "revision": "ef790bb145cacdbbc0cf5099ebbe1f52f0795d9e",
+  "environment": "envs/0df444a",
+  "algorithm": "keyed-blake2b-128-v1",
+  "tiers": {
+    "1k": {
+      "total": 1000,
+      "dev": {
+        "count": 200,
+        "sha256": "e35125df7ea8395ac7b63b44337dd91a11c990fe9fb1a08dfa4175c99c30886d",
+        "file": "1k-dev.txt"
+      },
+      "test": {
+        "count": 800,
+        "sha256": "c79a3155d65459da7cec03c6bf7fdd37cb4187577815c6416185dff929988ec5"
+      }
+    },
+    "10k": {
+      "total": 10000,
+      "dev": {
+        "count": 2000,
+        "sha256": "3d5f7cd0795f51f1c2a428d9faf5bd626fcef83b71811d3e5fc09e2f822d23be",
+        "file": "10k-dev.txt"
+      },
+      "test": {
+        "count": 8000,
+        "sha256": "3ff52558f90c216f62c62e6867e77e496fb775f1035e8ec6b653aef4218334ef"
+      }
+    },
+    "100k": {
+      "total": 100000,
+      "dev": {
+        "count": 20000,
+        "sha256": "54797641f65dd5ec1509c1faee1e5ab1c483eb7cf9f80a580b393bbb752bf4c0",
+        "file": "100k-dev.txt"
+      },
+      "test": {
+        "count": 80000,
+        "sha256": "bc82f74b52d74425fcc740d6f44664204afe9a73b45d0a0fa856bf0276eb1da5"
+      }
+    },
+    "full": {
+      "total": 2419909,
+      "dev": {
+        "count": 483981,
+        "sha256": "3575a9dc7979bfba212cb8142dbfd7dc1bbf56338d670b415457d531f37f0cc0"
+      },
+      "test": {
+        "count": 1935928,
+        "sha256": "37cdb27752dd9116bd70fe1fb2e4c0f2e70f4cf0befd6ab5229af5873bbc405c"
+      }
+    }
+  }
+}
