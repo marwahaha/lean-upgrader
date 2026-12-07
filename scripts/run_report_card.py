@@ -17,7 +17,7 @@ from urllib.request import urlopen
 
 from check_statements import statement_manifest, summarize as statement_summary
 from dag_build import imports
-from eval_pairs import MODULE, REPO, VERSIONS, module_path, upgrade_pairs
+from eval_pairs import MODULE, REPO, VERSIONS, module_path, tier_label, upgrade_pairs
 
 
 PASS = {"ok", "cached", "unchanged_ok"}
@@ -154,7 +154,8 @@ def build(args, tier, stage, key, version, modules, output, rules=None):
         rows = read_build(log, modules, migration=bool(rules))
     else:
         rows = {}
-    saved = {"modules": modules, "rows": rows, "seconds": round(time.monotonic() - started, 2)}
+    saved = {"modules": modules, "rows": rows, "seconds": round(time.monotonic() - started, 2),
+             "dependency_modules": count}
     if rules:
         saved["rule_provenance"] = True
     temporary = result.with_suffix(".partial")
@@ -177,6 +178,14 @@ def report(out, rows, notes):
                    table_line(["---"] * len(COLUMNS)), *(table_line(row) for row in rows)]) + "\n",
         encoding="utf-8",
     )
+
+
+def statement_workload_label(tier, result):
+    name = tier_label(tier)
+    count = len(result["modules"])
+    modules = result.get("dependency_modules")
+    statements = "statement" if count == 1 else "statements"
+    return name if modules is None else f"{name} ({count:,} {statements} · {modules:,} modules)"
 
 
 def main():
@@ -213,27 +222,30 @@ def main():
     notes = ["Statements use the exported theorem stubs; proofs use the original solution files.",
              "Migration grades below are compilation only, not trusted statement/axiom grades."]
     active = []
+    tier_labels = {}
     prior = None
     for name, manifest in tiers:
         modules = statement_manifest(manifest)
         if args.max_last_tier_hours is not None and name == tiers[-1][0]:
             count, seconds = prior
             estimate = seconds * len(modules) / count / 3600
-            notes.append(f"{name} statements projected at {estimate:.2f} h from the previous tier.")
+            notes.append(f"{tier_label(name)} statements projected at {estimate:.2f} h from the previous tier.")
             if estimate > args.max_last_tier_hours:
-                notes.append(f"{name} skipped: projection exceeds the time gate.")
+                notes.append(f"{tier_label(name)} skipped: projection exceeds the time gate.")
                 break
         active.append((name, manifest))
         seconds = 0
         for version in VERSIONS:
             result = build(args, name, "Statements", f"{name}-statements-{version}", version, modules, cache / version)
+            if name not in tier_labels or "dependency_modules" in result:
+                tier_labels[name] = statement_workload_label(name, result)
             summary = statement_summary(result["rows"].values())
             seconds += result["seconds"]
-            rows.append((version, name, len(modules), summary["compiled"], "", "", "", "", "", "",
+            rows.append((version, tier_labels[name], len(modules), summary["compiled"], "", "", "", "", "", "",
                          summary["statuses"].get("timeout", 0), result["seconds"]))
             report(args.out, rows, notes)
         prior = len(modules), seconds
-        notes.append(f"{name}: {len(VERSIONS) * len(modules) / seconds:.3f} statement-version checks/s "
+        notes.append(f"{tier_labels[name]}: {len(VERSIONS) * len(modules) / seconds:.3f} statement-version checks/s "
                      f"including dependency build time (reused modules are cached).")
         report(args.out, rows, notes)
         (args.out / f"{name}-STATEMENTS-DONE").touch()
@@ -245,7 +257,7 @@ def main():
             result = build(args, name, "Proofs unchanged", f"{name}-proofs-{version}", version, modules, cache / version)
             no_op[version] = result["rows"]
             counts = statement_summary(result["rows"].values())
-            rows.append((version, name, "", "", len(modules), counts["compiled"], "", "", "", "",
+            rows.append((version, tier_labels[name], "", "", len(modules), counts["compiled"], "", "", "", "",
                          counts["statuses"].get("timeout", 0), result["seconds"]))
             report(args.out, rows, notes)
         for old, new in upgrade_pairs(VERSIONS):
@@ -255,7 +267,7 @@ def main():
             result = build(args, name, f"Rules {old} → {new}", f"{name}-rules-{pair}", new, failures,
                            args.out / "rules-build" / pair, REPO / "rules" / pair)
             unchanged, fixed, failed, timeouts = migration_counts(result["rows"].values())
-            rows.append((f"{old} → {new}", name, "", "", len(modules), len(eligible) - len(failures),
+            rows.append((f"{old} → {new}", tier_labels[name], "", "", len(modules), len(eligible) - len(failures),
                          len(eligible), unchanged, fixed, failed, timeouts, result["seconds"]))
             report(args.out, rows, notes)
     report(args.out, rows, notes)

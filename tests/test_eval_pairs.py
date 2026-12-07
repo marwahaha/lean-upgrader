@@ -132,9 +132,15 @@ class EvalPairsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             eval_pairs.write_report_card(out, [row])
-            self.assertIn("| 1k | 2 | 1 | 1 | 0 | Not graded | 0/1 | 0 | 1 | 0 |",
+            self.assertIn("| Small | 2 | 1 | 1 | 0 | Not graded | 0/1 | 0 | 1 | 0 |",
                           (out / "report-card.md").read_text())
-            self.assertIn(",1k,2,1,1,0,Not graded,0/1,0,1,0", (out / "report-card.csv").read_text())
+            self.assertIn(",Small,2,1,1,0,Not graded,0/1,0,1,0", (out / "report-card.csv").read_text())
+
+    def test_driver_displays_statement_workload_not_manifest_size(self):
+        result = {"modules": ["Theorems.T"], "dependency_modules": 1234}
+        self.assertEqual(run_report_card.statement_workload_label("10k-dev", result),
+                         "Medium (1 statement · 1,234 modules)")
+        self.assertEqual(run_report_card.statement_workload_label("full", {"modules": []}), "Full")
 
     def test_driver_creates_rules_output_before_starting_dag_build(self):
         with tempfile.TemporaryDirectory() as tmp:

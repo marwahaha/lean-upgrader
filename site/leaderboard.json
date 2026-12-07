@@ -18,9 +18,9 @@
       "tiers": {
         "summary": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/summary.json",
         "entries": {
-          "1k": { "files": 1000, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/1k-dev.txt" },
-          "10k": { "files": 10000, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/10k-dev.txt" },
-          "100k": { "files": 100000, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/100k-dev.txt" },
+          "1k": { "files": 1000, "statementWorkload": { "statements": 98, "modules": 14039 }, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/1k-dev.txt" },
+          "10k": { "files": 10000, "statementWorkload": { "statements": 943, "modules": 44663 }, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/10k-dev.txt" },
+          "100k": { "files": 100000, "statementWorkload": { "statements": 9141, "modules": 105927 }, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/100k-dev.txt" },
           "full": { "files": 2419909, "manifest": null }
         }
       },

@@ -63,7 +63,7 @@ class ContestSiteTests(unittest.TestCase):
         page.feed((SITE / "index.html").read_text(encoding="utf-8"))
         self.assertEqual(page.column_headers, {
             "tier-table": [
-                "Ruleset", "1k", "10k", "100k", "Full DB", "Compute GPU-hours",
+                "Ruleset", "Small", "Medium", "Large", "Full", "Compute GPU-hours",
                 "Report", "LLM cost tokens + $",
             ],
         })
@@ -103,6 +103,10 @@ class ContestSiteTests(unittest.TestCase):
                 self.assertEqual(entry["files"], tier["total"])
                 if "file" in tier["dev"]:
                     self.assertTrue(entry["manifest"].endswith(f"/benchmarks/tiers/{tier['dev']['file']}"))
+                    workload = entry["statementWorkload"]
+                    self.assertGreater(workload["statements"], 0)
+                    self.assertLess(workload["statements"], tier["dev"]["count"])
+                    self.assertGreater(workload["modules"], workload["statements"])
                 else:
                     self.assertIsNone(entry["manifest"])
 

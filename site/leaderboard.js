@@ -22,12 +22,15 @@ function percentage(value) {
   return value === null ? "TBD" : `${value}%`;
 }
 
+const tierLabels = { "1k": "Small", "10k": "Medium", "100k": "Large", full: "Full" };
+const count = value => value.toLocaleString("en-US");
+
 function renderProgress(progress) {
   if (!progress) return;
   const { tier, version, stage, done, total, updated_at } = progress;
-  const count = value => value.toLocaleString("en-US");
+  const tierName = tierLabels[tier.replace(/-dev$/, "")] ?? tier;
   const updated = new Date(updated_at).toISOString().slice(0, 16).replace("T", " ");
-  evalProgress.textContent = `${tier} · ${version} · ${stage}: ${count(done)}/${count(total)} modules processed · Updated ${updated} UTC`;
+  evalProgress.textContent = `${tierName} · ${version} · ${stage}: ${count(done)}/${count(total)} modules processed · Updated ${updated} UTC`;
   evalProgress.hidden = false;
 }
 
@@ -74,17 +77,19 @@ function renderUpgrade({ id, rules, rulesets, tiers, notes, model }) {
   upgradeSelect.value = id;
   tierRows.replaceChildren(...rulesets.map(renderRuleset));
   for (const header of tierHeaders) {
-    const { files, manifest } = tiers.entries[header.dataset.tier];
+    const { files, manifest, statementWorkload } = tiers.entries[header.dataset.tier];
     if (files === null) {
       header.textContent = "TBD";
     } else if (manifest) {
-      const count = files.toLocaleString("en-US");
-      const link = element("a", count);
+      const label = statementWorkload
+        ? `${count(statementWorkload.statements)} statements · ${count(statementWorkload.modules)} modules`
+        : `${count(files)} files`;
+      const link = element("a", label);
       link.href = manifest;
-      link.setAttribute("aria-label", `Dev manifest for the ${header.dataset.tier} tier (${count} files total)`);
+      link.setAttribute("aria-label", `${tierLabels[header.dataset.tier]} public dev manifest: ${label}`);
       header.replaceChildren(link);
     } else {
-      header.textContent = `${files.toLocaleString("en-US")} files`;
+      header.textContent = `${count(files)} files`;
     }
   }
   if (tiers.summary) {
