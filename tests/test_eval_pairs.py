@@ -128,6 +128,33 @@ class EvalPairsTests(unittest.TestCase):
             self.assertEqual(json.loads(board.read_text()), {"upgrades": [], "progress": progress})
             self.assertEqual(git.call_args.args[0][-3:], ["push", "origin", "HEAD:refs/heads/devin/data"])
 
+    def test_progress_relay_preserves_published_results_on_log_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            board = root / "site" / "leaderboard.json"
+            board.parent.mkdir()
+            log = "1k-dev-statements-v4.33.1: 99 roots, 14963 modules including dependencies\n"
+            fallback = publish_eval_progress.from_log(log)
+            results = {"corpus_commit": "pinned", "compile_counts": {
+                "1k-dev": {"v4.33.1": {"definitions": {"passed": 31, "total": 31}}},
+            }}
+            previous = fallback | results | {"updated_at": "2026-12-07T00:00:00+00:00"}
+            original = '{\n  "progress": ' + json.dumps(previous) + ',\n  "upgrades": []\n}\n'
+            board.write_text(original)
+            with patch.object(publish_eval_progress.subprocess, "check_output",
+                              side_effect=["devin/data", ""]) as git:
+                publish_eval_progress.publish(root, "devin/data", fallback)
+            self.assertEqual(git.call_count, 2)
+            self.assertEqual(board.read_text(), original)
+
+            advanced = publish_eval_progress.from_log(log + "[61s] 1/14963 {'ok': 1} files=7000\n")
+            with patch.object(publish_eval_progress.subprocess, "check_output",
+                              side_effect=["devin/data", "", "", "", ""]):
+                publish_eval_progress.publish(root, "devin/data", advanced)
+            updated = json.loads(board.read_text())["progress"]
+            del updated["updated_at"]
+            self.assertEqual(updated, advanced | results)
+
     def test_driver_projects_proof_paths_and_counts_resumed_oleans(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

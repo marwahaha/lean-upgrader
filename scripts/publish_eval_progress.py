@@ -16,6 +16,7 @@ STAGE = re.compile(r"([\w-]+)-(statements|definitions|proofs|rules)-(v[\d.]+)(?:
                    r"\d+ roots, (\d+) modules including dependencies")
 TICK = re.compile(r"\[\d+s\] \d+/\d+ ({.*}) files=\d+")
 FIELDS = ("tier", "version", "stage", "done", "total")
+RESULT_FIELDS = ("corpus_commit", "compile_counts")
 
 
 def from_log(log):
@@ -50,8 +51,6 @@ def publish(site, branch, progress):
     has_stage = all(key in progress for key in FIELDS)
     if not has_stage and "compile_counts" not in progress:
         return
-    fields = FIELDS if has_stage else ()
-    fields += tuple(key for key in ("corpus_commit", "compile_counts") if key in progress)
 
     def git(*args):
         return subprocess.check_output(["git", "-C", str(site), *args], text=True).strip()
@@ -61,7 +60,12 @@ def publish(site, branch, progress):
     path = site / "site" / "leaderboard.json"
     source = path.read_text(encoding="utf-8")
     previous = json.loads(source).get("progress", {})
-    value = {key: progress[key] for key in fields}
+    previous_results = {key: previous[key] for key in RESULT_FIELDS if key in previous}
+    if "corpus_commit" in progress and progress["corpus_commit"] != previous.get("corpus_commit"):
+        previous_results.pop("compile_counts", None)
+    value = previous_results | {key: progress[key] for key in RESULT_FIELDS if key in progress}
+    if has_stage:
+        value.update({key: progress[key] for key in FIELDS})
     if {key: item for key, item in previous.items() if key != "updated_at"} == value:
         return
     if has_stage:
