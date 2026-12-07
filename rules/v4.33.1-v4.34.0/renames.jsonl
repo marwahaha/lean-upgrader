@@ -2164,3 +2164,4 @@
 {"old": "DistribMulAction.toAddMonoidHom_apply", "new": "DistribSMul.toAddMonoidHom_apply", "kind": "removed_alias", "since": "manual", "note": "same statement; removed in 4.34 with DistribMulAction.toAddMonoidHom"}
 {"old": "_root_.not_imp", "new": "Classical.not_imp", "kind": "removed_alias", "since": "manual", "note": "4.34 Mathlib dropped root not_imp; core Classical.not_imp has the same statement"}
 {"old": "Bool.and'_eq_and", "new": "Bool.and'", "kind": "removed_alias", "since": "manual", "note": "4.34 core dropped Bool.and'_eq_and; Bool.and' is an abbrev, so unfolding it gives the same rewrite"}
+{"old": "logDeriv_prod", "new": "logDeriv_fun_prod", "kind": "type_match", "old_exists": true, "note": "4.34: logDeriv_prod is about the product function; the pointwise form is @[to_fun] logDeriv_fun_prod"}
