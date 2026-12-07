@@ -1,7 +1,7 @@
 const upgradeSelect = document.querySelector("#upgrade-select");
 const results = document.querySelector("#leaderboard-results");
 const tierRows = results.querySelector("#tier-table tbody");
-const tierHeaders = results.querySelectorAll("[data-tier]");
+const tierDetails = results.querySelectorAll("#tier-details [data-tier]");
 const tierSummary = document.querySelector("#tier-summary");
 const corpusRuns = results.querySelector("#corpus-runs");
 const evalProgress = results.querySelector("#eval-progress");
@@ -55,8 +55,8 @@ function renderRuleset({ name, description, uses_model, results: { scores, compu
     heading.append(name.slice(0, modeStart), element("span", name.slice(modeStart), "ruleset-mode"));
   }
   row.append(heading);
-  for (const header of tierHeaders) {
-    const score = scores[header.dataset.tier];
+  for (const detail of tierDetails) {
+    const score = scores[detail.dataset.tier];
     row.append(element("td", percentage(score), score === null ? "muted" : undefined));
   }
   row.append(element("td", compute ?? "TBD", compute === null ? "muted" : undefined));
@@ -82,27 +82,24 @@ function renderRuleset({ name, description, uses_model, results: { scores, compu
 function renderUpgrade({ id, rules, rulesets, tiers, notes, model }) {
   upgradeSelect.value = id;
   tierRows.replaceChildren(...rulesets.map(renderRuleset));
-  for (const header of tierHeaders) {
-    const { files, manifest, statementWorkload } = tiers.entries[header.dataset.tier];
-    if (files === null) {
-      header.textContent = "TBD";
-    } else if (manifest) {
-      const link = element("a");
+  for (const detail of tierDetails) {
+    const tier = detail.dataset.tier;
+    const name = tierLabels[tier];
+    const { files, manifest, statementWorkload } = tiers.entries[tier];
+    const shortCount = statementWorkload
+      ? `${count(statementWorkload.statements)} stmts`
+      : files === null ? "TBD" : `${count(files)} files`;
+    if (manifest) {
+      const link = element("a", `${name} ${shortCount}`);
       link.href = manifest;
-      let label;
-      if (statementWorkload) {
-        const statements = `${count(statementWorkload.statements)} statements`;
-        const modules = `${count(statementWorkload.modules)} modules`;
-        label = `${statements} · ${modules}`;
-        link.append(element("span", statements), element("span", modules));
-      } else {
-        label = `${count(files)} files`;
-        link.textContent = label;
-      }
-      link.setAttribute("aria-label", `${tierLabels[header.dataset.tier]} public dev manifest: ${label}`);
-      header.replaceChildren(link);
+      const workload = statementWorkload
+        ? `${count(statementWorkload.statements)} statements · ${count(statementWorkload.modules)} modules`
+        : shortCount;
+      link.title = workload;
+      link.setAttribute("aria-label", `${name} public dev manifest: ${workload}`);
+      detail.replaceChildren(link);
     } else {
-      header.textContent = `${count(files)} files`;
+      detail.textContent = `${name} ${shortCount}`;
     }
   }
   if (tiers.summary) {
