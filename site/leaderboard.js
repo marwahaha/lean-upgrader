@@ -5,7 +5,7 @@ const tierHeaders = results.querySelectorAll("[data-tier]");
 const tierSummary = document.querySelector("#tier-summary");
 const corpusRuns = results.querySelector("#corpus-runs");
 const evalProgress = results.querySelector("#eval-progress");
-const contestRules = results.querySelector("#contest-rules");
+const contestRules = document.querySelector("#contest-rules");
 const upgradeModel = document.querySelector("#upgrade-model");
 const modelLink = upgradeModel.querySelector("#model-link");
 const modelStatus = upgradeModel.querySelector("#model-status");
@@ -45,9 +45,15 @@ async function refreshProgress(source) {
 
 function renderRuleset({ name, description, uses_model, results: { scores, compute, report, llmCost } }) {
   const row = element("tr");
-  const heading = element("th", name);
+  const heading = element("th");
   heading.scope = "row";
   heading.title = description;
+  const modeStart = uses_model ? name.lastIndexOf(" · ") : -1;
+  if (modeStart === -1) {
+    heading.textContent = name;
+  } else {
+    heading.append(name.slice(0, modeStart), element("span", name.slice(modeStart), "ruleset-mode"));
+  }
   row.append(heading);
   for (const header of tierHeaders) {
     const score = scores[header.dataset.tier];
@@ -81,11 +87,18 @@ function renderUpgrade({ id, rules, rulesets, tiers, notes, model }) {
     if (files === null) {
       header.textContent = "TBD";
     } else if (manifest) {
-      const label = statementWorkload
-        ? `${count(statementWorkload.statements)} statements · ${count(statementWorkload.modules)} modules`
-        : `${count(files)} files`;
-      const link = element("a", label);
+      const link = element("a");
       link.href = manifest;
+      let label;
+      if (statementWorkload) {
+        const statements = `${count(statementWorkload.statements)} statements`;
+        const modules = `${count(statementWorkload.modules)} modules`;
+        label = `${statements} · ${modules}`;
+        link.append(element("span", statements), element("span", modules));
+      } else {
+        label = `${count(files)} files`;
+        link.textContent = label;
+      }
       link.setAttribute("aria-label", `${tierLabels[header.dataset.tier]} public dev manifest: ${label}`);
       header.replaceChildren(link);
     } else {
@@ -145,6 +158,7 @@ async function loadLeaderboard() {
     setupUpgrades(upgrades);
     renderProgress(progress);
     results.hidden = false;
+    contestRules.closest("section").hidden = false;
     statusMessage.textContent = "";
     if (progressSource) void refreshProgress(progressSource);
   } catch {
