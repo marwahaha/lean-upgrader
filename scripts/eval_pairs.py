@@ -244,7 +244,8 @@ REPORT_COLUMNS = ("Pair", "Tier", "Total", "Eligible", "Compiles unchanged", "Fi
 
 
 def tier_label(tier):
-    return {"1k": "Small", "10k": "Medium", "100k": "Large", "full": "Full"}.get(tier.removesuffix("-dev"), tier)
+    name = {"1k": "Small", "10k": "Medium", "100k": "Large", "full": "Full"}.get(tier.removesuffix("-dev"))
+    return f"{name} ({tier})" if name else tier
 
 
 def report_row(pair, tier, summary):
