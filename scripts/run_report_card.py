@@ -38,7 +38,7 @@ def proof_manifest(path):
     return modules
 
 
-def prepare(src, modules, raw_root):
+def prepare(src, modules, raw_root, min_free_gib):
     pending = set(modules)
     seen = set()
 
@@ -48,6 +48,8 @@ def prepare(src, modules, raw_root):
         if not path.is_file():
             if not raw_root:
                 raise FileNotFoundError(path)
+            if shutil.disk_usage(src).free < min_free_gib * 1024**3:
+                raise RuntimeError(f"stopping corpus fetch below {min_free_gib} GiB free")
             with urlopen(f"{raw_root.rstrip('/')}/{quote(rel.as_posix())}", timeout=45) as response:
                 data = response.read()
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -89,7 +91,7 @@ def build(args, key, version, modules, output, rules=None):
         if saved["modules"] != modules:
             raise ValueError(f"refusing to reuse changed manifest: {key}")
         return saved
-    count = prepare(args.src, modules, args.raw_root)
+    count = prepare(args.src, modules, args.raw_root, args.min_free_gib)
     print(f"{key}: {len(modules)} roots, {count} modules including dependencies", flush=True)
     roots = dest / "modules.txt"
     roots.write_text("".join(f"{module_path(m)}\n" for m in modules))
@@ -100,13 +102,16 @@ def build(args, key, version, modules, output, rules=None):
     env.setdefault("LEAN_NUM_THREADS", "1")
     cmd = [sys.executable, str(REPO / "scripts/dag_build.py"), "--src", str(args.src),
            "--ws", str(args.env_root / version), "--out", str(output), "--only", str(roots),
-           "--log", str(log), "--log-cached", "-j", str(args.jobs), "--timeout", str(args.timeout)]
+           "--log", str(log), "--log-cached", "--omit-ilean", "-j", str(args.jobs), "--timeout", str(args.timeout),
+           "--fd-budget", str(args.fd_budget), "--min-free-gib", str(args.min_free_gib)]
+    if args.read_only_workspaces:
+        cmd += ["--read-only-workspace"]
     if rules:
         cmd += ["--migrate", str(rules), "--mig-src", str(dest / "migrated"), "--keep-unchanged"]
     started = time.monotonic()
     if modules:
-        if shutil.disk_usage(args.out).free < 8 * 1024**3:
-            raise RuntimeError("less than 8 GiB free before build")
+        if shutil.disk_usage(args.out).free < args.min_free_gib * 1024**3:
+            raise RuntimeError(f"less than {args.min_free_gib} GiB free before build")
         subprocess.run(cmd, env=env, check=True)
         rows = read_build(log, modules)
     else:
@@ -143,12 +148,17 @@ def main():
     parser.add_argument("--raw-root", help="optional pinned HTTPS URL for corpus files missing locally")
     parser.add_argument("--reuse-unchanged", type=Path, help="prior unchanged-build output parent, indexed by version")
     parser.add_argument("--jobs", "-j", type=int, default=4)
+    parser.add_argument("--min-free-gib", type=int, default=5)
+    parser.add_argument("--fd-budget", type=int, default=100000)
+    parser.add_argument("--read-only-workspaces", action="store_true",
+                        help="use installed toolchains and cached package oleans without running Lake")
     parser.add_argument("--timeout", type=int, default=120)
     parser.add_argument("--max-last-tier-hours", type=float,
                         help="gate the final tier using the preceding tier's statement timing")
     args = parser.parse_args()
-    if args.jobs < 1 or args.timeout < 1 or (args.raw_root and not args.raw_root.startswith("https://")):
-        parser.error("expected positive job and timeout values and an HTTPS raw root")
+    if (min(args.jobs, args.timeout, args.fd_budget) < 1 or args.min_free_gib < 0
+            or (args.raw_root and not args.raw_root.startswith("https://"))):
+        parser.error("invalid job, disk, timeout, fd, or HTTPS corpus option")
     tiers = [(name, Path(path)) for name, path in args.tier]
     if any(not MODULE.fullmatch(name) or "." in name for name, _ in tiers) or len(dict(tiers)) != len(tiers):
         parser.error("expected unique tier names without path separators")

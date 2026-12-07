@@ -13,6 +13,8 @@ a 144-way build exhausts the node's system-wide file table (fs.file-max=131072 o
 Here a process is only started while the system file count is below --fd-budget.
 """
 import argparse, concurrent.futures as cf, heapq, json, os, re, subprocess, sys, threading, time, zlib
+from pathlib import Path
+import shutil
 
 IMPORT = re.compile(r"^\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?(\S+)")
 CORPUS_PREFIXES = ("Definitions.", "Theorems.", "Solutions.")
@@ -57,13 +59,28 @@ def main():
     ap.add_argument("--log"); ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--log-cached", action="store_true", help="include reused .olean modules in the log")
     ap.add_argument("--keep-unchanged", action="store_true", help="skip migration rules for unchanged successes")
+    ap.add_argument("--omit-ilean", action="store_true", help="do not write editor artifacts")
+    ap.add_argument("--min-free-gib", type=int, default=0, help="stop launching builds below this free disk space")
+    ap.add_argument("--read-only-workspace", action="store_true", help="resolve installed Lean and Lake artifacts without running Lake")
     ap.add_argument("--fd-budget", type=int, default=100000)
     ap.add_argument("--stagger", type=float, default=0.3, help="seconds between process starts once file-nr passes half of --fd-budget")
     a = ap.parse_args()
     src, out = os.path.abspath(a.src), os.path.abspath(a.out)
     env = dict(os.environ)
-    lp = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
-    lean = subprocess.run(["lake", "env", "sh", "-c", "command -v lean"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
+    if a.read_only_workspace:
+        workspace = Path(a.ws).resolve()
+        origin, version = (workspace / "lean-toolchain").read_text().strip().split(":", 1)
+        elan = Path(env.get("ELAN_HOME", Path.home() / ".elan"))
+        lean = str(elan / "toolchains" / (origin.replace("/", "--") + "---" + version) / "bin" / "lean")
+        if not os.access(lean, os.X_OK):
+            ap.error(f"expected an installed Lean executable: {lean}")
+        libraries = sorted((workspace / ".lake" / "packages").glob("*/.lake/build/lib/lean"))
+        if not any((p / "Mathlib.olean").is_file() for p in libraries):
+            ap.error("expected a cached Mathlib build in the read-only workspace")
+        lp = os.pathsep.join(map(str, libraries))
+    else:
+        lp = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
+        lean = subprocess.run(["lake", "env", "sh", "-c", "command -v lean"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
     env["LEAN_PATH"] = out + ":" + lp
 
     t0 = time.time(); deps = {}
@@ -141,25 +158,27 @@ def main():
     slow = threading.Semaphore(2)
 
     def lean_run(m, root, pre):
+        cmd = [lean, f"--root={root}", "--json", "-o", pre + ".olean"]
+        if not a.omit_ilean:
+            cmd += ["-i", pre + ".ilean"]
+        cmd.append(os.path.join(root, *m.split(".")) + ".lean")
         for attempt in range(6):
             with launch:
+                if a.min_free_gib and shutil.disk_usage(out).free < a.min_free_gib * 1024**3:
+                    raise RuntimeError(f"stopping build below {a.min_free_gib} GiB free")
                 while files_used() > a.fd_budget:
                     time.sleep(0.5)
                 if files_used() > a.fd_budget // 2:   # near the cap: let file-nr catch up between starts
                     time.sleep(a.stagger)
             t = time.time()
             try:
-                p = subprocess.run([lean, f"--root={root}", "--json", "-o", pre + ".olean", "-i", pre + ".ilean",
-                                    os.path.join(root, *m.split(".")) + ".lean"],
-                                   env=env, capture_output=True, text=True, timeout=a.timeout)
+                p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=a.timeout)
                 outp, code = p.stdout + p.stderr, p.returncode
             except subprocess.TimeoutExpired:
                 outp, code = "timeout", -1
                 with slow:   # load-induced timeouts: one retry with 3x budget, few at a time
                     try:
-                        p = subprocess.run([lean, f"--root={root}", "--json", "-o", pre + ".olean", "-i", pre + ".ilean",
-                                            os.path.join(root, *m.split(".")) + ".lean"],
-                                           env=env, capture_output=True, text=True, timeout=3 * a.timeout)
+                        p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=3 * a.timeout)
                         outp, code = p.stdout + p.stderr, p.returncode
                     except subprocess.TimeoutExpired:
                         pass
