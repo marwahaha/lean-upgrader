@@ -13,6 +13,8 @@ a 144-way build exhausts the node's system-wide file table (fs.file-max=131072 o
 Here a process is only started while the system file count is below --fd-budget.
 """
 import argparse, concurrent.futures as cf, heapq, json, os, re, subprocess, sys, threading, time, zlib
+from pathlib import Path
+import shutil
 
 IMPORT = re.compile(r"^\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?(\S+)")
 CORPUS_PREFIXES = ("Definitions.", "Theorems.", "Solutions.")
@@ -55,21 +57,54 @@ def main():
     ap.add_argument("--mig-src"); ap.add_argument("--pairs"); ap.add_argument("--todo")
     ap.add_argument("--shard", help="K/N: build only the unimported modules with crc32 %% N == K, and their deps")
     ap.add_argument("--log"); ap.add_argument("--timeout", type=int, default=900)
+    ap.add_argument("--log-cached", action="store_true", help="include reused .olean modules in the log")
+    ap.add_argument("--keep-unchanged", action="store_true", help="skip migration rules for unchanged successes")
+    ap.add_argument("--omit-ilean", action="store_true", help="do not write editor artifacts")
+    ap.add_argument("--min-free-gib", type=int, default=0, help="stop launching builds below this free disk space")
+    ap.add_argument("--read-only-workspace", action="store_true", help="resolve installed Lean and Lake artifacts without running Lake")
     ap.add_argument("--fd-budget", type=int, default=100000)
     ap.add_argument("--stagger", type=float, default=0.3, help="seconds between process starts once file-nr passes half of --fd-budget")
     a = ap.parse_args()
     src, out = os.path.abspath(a.src), os.path.abspath(a.out)
     env = dict(os.environ)
-    lp = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
-    lean = subprocess.run(["lake", "env", "sh", "-c", "command -v lean"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
+    if a.read_only_workspace:
+        workspace = Path(a.ws).resolve()
+        origin, version = (workspace / "lean-toolchain").read_text().strip().split(":", 1)
+        elan = Path(env.get("ELAN_HOME", Path.home() / ".elan"))
+        lean = str(elan / "toolchains" / (origin.replace("/", "--") + "---" + version) / "bin" / "lean")
+        if not os.access(lean, os.X_OK):
+            ap.error(f"expected an installed Lean executable: {lean}")
+        libraries = sorted((workspace / ".lake" / "packages").glob("*/.lake/build/lib/lean"))
+        if not any((p / "Mathlib.olean").is_file() for p in libraries):
+            ap.error("expected a cached Mathlib build in the read-only workspace")
+        lp = os.pathsep.join(map(str, libraries))
+    else:
+        lp = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
+        lean = subprocess.run(["lake", "env", "sh", "-c", "command -v lean"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
     env["LEAN_PATH"] = out + ":" + lp
 
     t0 = time.time(); deps = {}
-    for t in a.targets:
-        d = os.path.join(src, t)
-        for fn in os.listdir(d):
-            if fn.endswith(".lean"):
-                deps[f"{t}.{fn[:-5]}"] = imports(os.path.join(d, fn))
+    if a.only and not a.shard:
+        seen = set()
+        with open(a.only) as paths:
+            todo = [l.strip()[:-5].replace("/", ".") for l in paths if l.strip()]
+        while todo:
+            m = todo.pop()
+            if m in seen or m.split(".")[0] not in a.targets:
+                continue
+            seen.add(m)
+            source = os.path.join(src, *m.split(".")) + ".lean"
+            if os.path.isfile(source):
+                deps[m] = imports(source)
+                todo.extend(deps[m])
+    else:
+        for t in a.targets:
+            d = os.path.join(src, t)
+            for directory, _, files in os.walk(d):
+                for fn in files:
+                    if fn.endswith(".lean"):
+                        path = os.path.join(directory, fn)
+                        deps[os.path.relpath(path, src)[:-5].replace(os.sep, ".")] = imports(path)
     print(f"scanned {len(deps)} modules in {time.time()-t0:.0f}s", file=sys.stderr, flush=True)
     roots = None
     if a.only:
@@ -110,10 +145,12 @@ def main():
         from apply_rules import Rules, apply, rule_versions
         rules = Rules(a.migrate, {"removed_alias", "new_deprecation", "type_match"})
         from import_closure import restore
-        ip = [os.path.join(a.migrate, f"imports-{v}.json") for v in rule_versions(a.migrate)]
+        versions = rule_versions(a.migrate)
+        ip = [os.path.join(a.migrate, f"imports-{v}.json") for v in versions]
         imp = tuple(json.load(open(q)) for q in ip) if all(map(os.path.exists, ip)) else None
         import decl_imports
         didx = decl_imports.load(a.migrate)
+        fixers = decl_imports.fixers_for_pair(versions, didx)
         mig = os.path.abspath(a.mig_src)
         pairs = open(a.pairs or os.path.join(out, "pairs.jsonl"), "a"); todo = open(a.todo or os.path.join(out, "todo.jsonl"), "a")
     ARTS = (".olean", ".ilean", ".olean.server", ".olean.private")
@@ -121,25 +158,27 @@ def main():
     slow = threading.Semaphore(2)
 
     def lean_run(m, root, pre):
+        cmd = [lean, f"--root={root}", "--json", "-o", pre + ".olean"]
+        if not a.omit_ilean:
+            cmd += ["-i", pre + ".ilean"]
+        cmd.append(os.path.join(root, *m.split(".")) + ".lean")
         for attempt in range(6):
             with launch:
+                if a.min_free_gib and shutil.disk_usage(out).free < a.min_free_gib * 1024**3:
+                    raise RuntimeError(f"stopping build below {a.min_free_gib} GiB free")
                 while files_used() > a.fd_budget:
                     time.sleep(0.5)
                 if files_used() > a.fd_budget // 2:   # near the cap: let file-nr catch up between starts
                     time.sleep(a.stagger)
             t = time.time()
             try:
-                p = subprocess.run([lean, f"--root={root}", "--json", "-o", pre + ".olean", "-i", pre + ".ilean",
-                                    os.path.join(root, *m.split(".")) + ".lean"],
-                                   env=env, capture_output=True, text=True, timeout=a.timeout)
+                p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=a.timeout)
                 outp, code = p.stdout + p.stderr, p.returncode
             except subprocess.TimeoutExpired:
                 outp, code = "timeout", -1
                 with slow:   # load-induced timeouts: one retry with 3x budget, few at a time
                     try:
-                        p = subprocess.run([lean, f"--root={root}", "--json", "-o", pre + ".olean", "-i", pre + ".ilean",
-                                            os.path.join(root, *m.split(".")) + ".lean"],
-                                           env=env, capture_output=True, text=True, timeout=3 * a.timeout)
+                        p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=3 * a.timeout)
                         outp, code = p.stdout + p.stderr, p.returncode
                     except subprocess.TimeoutExpired:
                         pass
@@ -160,11 +199,23 @@ def main():
             for ext in ARTS:
                 try: os.remove(pre + ext)
                 except FileNotFoundError: pass
+        if code < -1:
+            return "infrastructure", round(time.time() - t, 2), errs or [f"Lean exited {code}"]
         return ("ok" if ok else ("timeout" if code == -1 else "error")), round(time.time() - t, 2), errs
+
+    def record_rule_status(m, status):
+        if a.keep_unchanged:
+            temporary = Path(path(m, ".status.partial"))
+            temporary.write_text(status)
+            temporary.replace(path(m, ".status"))
 
     def build(m):
         if os.path.exists(path(m, ".olean")):
-            return m, "cached", 0, [], None
+            if not (rules and a.keep_unchanged):
+                return m, "cached", 0, [], None
+            provenance = Path(path(m, ".status"))
+            if provenance.is_file():
+                return m, provenance.read_text(), 0, [], None
         os.makedirs(os.path.dirname(path(m, "")), exist_ok=True)
         if not rules:
             st, secs, errs = lean_run(m, src, path(m, ""))
@@ -174,6 +225,9 @@ def main():
         before = open(srcp(m), newline="").read()
         open(dst, "w").write(before)
         st0, secs, errs0 = lean_run(m, mig, path(m, ""))
+        if a.keep_unchanged and st0 == "ok":
+            record_rule_status(m, "unchanged_ok")
+            return m, "unchanged_ok", secs, [], None
         fixed, edits, _ = apply(before, rules)
         source = "rules"
         ov = a.overrides and os.path.join(a.overrides, *m.split(".")) + ".lean"
@@ -184,16 +238,18 @@ def main():
             restored, added = restore(fixed if edits else before, *imp)
             if added:
                 cands.append((restored, edits + [{"kind": "imports", "added": added}], source + "+imports" if edits else "imports"))
-        errs1 = errs0
+        st1, errs1 = st0, errs0
         for text, ed, how in cands:
             open(dst, "w").write(text)
             st1, s1, errs1 = lean_run(m, mig, path(m, ".rules"))
             secs += s1
             if st1 == "ok":
+                status = "ok_cleaned" if st0 == "ok" else "fixed_by_" + how.replace("+", "_")
+                record_rule_status(m, status)
                 for ext in ARTS:
                     if os.path.exists(path(m, ".rules" + ext)): os.replace(path(m, ".rules" + ext), path(m, ext))
                 pair = {"file": m, "before": before, "after": text, "errors_before": errs0, "edits": ed, "source": how}
-                return m, ("ok_cleaned" if st0 == "ok" else "fixed_by_" + how.replace("+", "_")), secs, [], {"pair": pair}
+                return m, status, secs, [], {"pair": pair}
         text, ed = (cands[-1][0], cands[-1][1]) if cands else (before, [])
         if didx and st0 != "ok":
             text, ed, how = cands[-1] if cands else (before, [], "")
@@ -202,7 +258,7 @@ def main():
                 text, added = decl_imports.add(text, errs1, didx)
                 kind, dropped = "decl_imports", []
                 if not added:
-                    for kind, fx in decl_imports.FIXERS:
+                    for kind, fx in fixers:
                         new, dropped = fx(text, errs1, didx)
                         key = (kind, hash(new))
                         if dropped and new != text and key not in tried:
@@ -214,15 +270,18 @@ def main():
                 st1, s1, errs1 = lean_run(m, mig, path(m, ".rules"))
                 secs += s1
                 if st1 == "ok":
+                    how = (how + "+" if how else "") + "errfix"
+                    status = "fixed_by_" + how.replace("+", "_")
+                    record_rule_status(m, status)
                     for ext in ARTS:
                         if os.path.exists(path(m, ".rules" + ext)): os.replace(path(m, ".rules" + ext), path(m, ext))
-                    how = (how + "+" if how else "") + "errfix"
                     pair = {"file": m, "before": before, "after": text, "errors_before": errs0, "edits": ed, "source": how}
-                    return m, "fixed_by_" + how.replace("+", "_"), secs, [], {"pair": pair}
+                    return m, status, secs, [], {"pair": pair}
         open(dst, "w").write(before)
         if st0 == "ok":
             return m, ("unchanged_ok_rules_broke" if cands else "unchanged_ok"), secs, errs1[:5], None
-        return m, ("needs_model" if cands else st0), secs, errs1[:5], {"todo": {"module": m, "errors": errs1, "errors_unchanged": errs0, "edits": ed, "after": text}}
+        status = "needs_model" if st1 == "error" and cands else st1
+        return m, status, secs, errs1[:5], {"todo": {"module": m, "errors": errs1, "errors_unchanged": errs0, "edits": ed, "after": text}}
 
     counts, done, total = {}, 0, len(pending)
     last = time.time()
@@ -237,7 +296,7 @@ def main():
                 if extra and "pair" in extra: pairs.write(json.dumps(extra["pair"]) + "\n")
                 if extra and "todo" in extra: todo.write(json.dumps(extra["todo"]) + "\n")
                 done += 1; counts[st] = counts.get(st, 0) + 1
-                if st != "cached":
+                if st != "cached" or a.log_cached:
                     log.write(json.dumps({"module": m, "status": st, "seconds": secs, "errors": errs}) + "\n")
                 if st in ("ok", "cached", "unchanged_ok", "ok_cleaned", "unchanged_ok_rules_broke") or st.startswith("fixed_by_"):
                     for r in rdeps[m]:

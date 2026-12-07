@@ -17,8 +17,10 @@ lp = subprocess.run(["lake", "env", "printenv", "LEAN_PATH"], cwd=a.ws, capture_
 lean = subprocess.run(["lake", "env", "sh", "-c", "command -v lean"], cwd=a.ws, capture_output=True, text=True, check=True).stdout.strip()
 env = dict(os.environ, LEAN_PATH=":".join(a.extra_lib + [lp]))
 rules = Rules(a.rules, {"removed_alias", "new_deprecation", "type_match"})
-imp = tuple(json.load(open(os.path.join(a.rules, f"imports-{v}.json"))) for v in rule_versions(a.rules))
+versions = rule_versions(a.rules)
+imp = tuple(json.load(open(os.path.join(a.rules, f"imports-{v}.json"))) for v in versions)
 didx = decl_imports.load(a.rules)
+fixers = decl_imports.fixers_for_pair(versions, didx)
 
 def run(m, text):
     root = tempfile.mkdtemp(prefix="eb-")
@@ -63,7 +65,7 @@ def one(row):
     for _ in range(6):
         text2, added = decl_imports.add(text, errs, didx)
         if not added:
-            for kind, fx in decl_imports.FIXERS:
+            for kind, fx in fixers:
                 new, dropped = fx(text, errs, didx)
                 if dropped and new != text and (kind, hash(new)) not in tried:
                     tried.add((kind, hash(new))); text2 = new; break

@@ -1,0 +1,4 @@
+{"old": "Mathlib.Analysis.SpecialFunctions.Integrability.LogMeromorphic", "new": "Mathlib.Analysis.SpecialFunctions.Integrability.Log"}
+{"old": "Mathlib.Analysis.SpecialFunctions.Integrals.LogTrigonometric", "new": "Mathlib.Analysis.SpecialFunctions.Integrals.Log"}
+{"old": "Mathlib.Analysis.SpecialFunctions.Integrals.PosLogEqCircleAverage", "new": "Mathlib.Analysis.SpecialFunctions.Integrals.PosLog"}
+{"old": "Mathlib.Tactic.Echelon.Parsing", "new": "Mathlib.Tactic.Matrix.Parsing"}
