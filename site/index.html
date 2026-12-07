@@ -18,39 +18,31 @@
     <noscript><p><a href="leaderboard.json">Open results data</a> or enable JavaScript.</p></noscript>
     <p id="leaderboard-status" role="status"></p>
     <div id="leaderboard-results" hidden>
-      <table id="tier-table" aria-label="Official leaderboard">
-        <thead>
-          <tr>
-            <th scope="col">Method</th>
-            <th scope="col">10k</th>
-            <th scope="col">100k</th>
-            <th scope="col">Full DB <small>(~1.13M files)</small></th>
-            <th scope="col">Cost</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-
-      <section class="references" aria-labelledby="reference-heading">
-        <h2 id="reference-heading">Reference runs (not comparable)</h2>
-        <table id="reference-table" aria-labelledby="reference-heading">
+      <div class="table-wrap" role="region" aria-label="Tier report card" tabindex="0">
+        <table id="tier-table" aria-label="Tier report card">
           <thead>
             <tr>
               <th scope="col">Method</th>
-              <th scope="col">Result</th>
-              <th scope="col">Run</th>
+              <th scope="col">1k</th>
+              <th scope="col">10k</th>
+              <th scope="col">100k</th>
+              <th scope="col">Full DB<small id="full-db-count"></small></th>
+              <th scope="col">Compute <small>GPU-hours</small></th>
+              <th scope="col">Report</th>
+              <th scope="col">LLM cost <small>tokens + $</small></th>
             </tr>
           </thead>
           <tbody></tbody>
         </table>
-      </section>
+      </div>
+      <p id="corpus-runs" class="muted"></p>
     </div>
 
     <section class="methodology" aria-labelledby="methodology-heading">
       <h2 id="methodology-heading">Methodology</h2>
       <p><strong>Task.</strong> A Lean file passes if it compiles on the target with statements unchanged and no new <code>sorry</code> or axioms. Score is the percentage of tasks that pass.</p>
-      <p><strong>Tiers.</strong> Grading uses pinned file manifests: 10k ⊂ 100k ⊂ full DB. Public dev is for tuning; hidden test is for ranking. No pinned tier runs yet.</p>
-      <p><strong>Model runs.</strong> One pass gets one repair candidate per unresolved file, with no retries. Fixed budget allows multiple candidates and repair rounds under a preset cap. Cost reports total GPU-hours, tokens, and dollars per run.</p>
+      <p><strong>Tiers.</strong> 1k ⊂ 10k ⊂ 100k ⊂ full DB. The <a href="https://github.com/marwahaha/universal-lean-adapter/tree/main/benchmarks/tiers">pinned manifests</a> take prefixes of <a href="https://github.com/marwahaha/universal-lean-adapter/blob/main/scripts/make_tiers.py">one seeded shuffle</a> of sorted Formalpedia file paths. Public dev is for tuning; hidden test is for ranking. No tier scores yet.</p>
+      <p><strong>Model runs.</strong> One pass gets one repair candidate per unresolved file, with no retries. Fixed budget allows more candidates and repair rounds under a preset cap. Each report lists total GPU-hours (compute) and LLM tokens and dollars (LLM cost).</p>
       <p><strong>Reference model.</strong> <a href="https://huggingface.co/Goedel-LM/Goedel-Prover-V2-8B">Goedel-Prover-V2-8B</a> + R6 LoRA. The adapter weights aren’t published yet.</p>
     </section>
 

@@ -1,6 +1,7 @@
 const results = document.querySelector("#leaderboard-results");
 const tierRows = results.querySelector("#tier-table tbody");
-const referenceRows = results.querySelector("#reference-table tbody");
+const fullDbCount = results.querySelector("#full-db-count");
+const corpusRuns = results.querySelector("#corpus-runs");
 const statusMessage = document.querySelector("#leaderboard-status");
 
 function element(tag, text, className) {
@@ -22,31 +23,29 @@ function methodRow(method) {
   return row;
 }
 
-function renderTierRow({ method, scores, cost }) {
+function renderTierRow({ method, scores, compute, report, usesLlm, llmCost }) {
   const row = methodRow(method);
-  for (const tier of ["10k", "100k", "full"]) {
+  for (const tier of ["1k", "10k", "100k", "full"]) {
     const score = scores[tier];
     row.append(element("td", percentage(score), score === null ? "muted" : undefined));
   }
-  row.append(element("td", cost ?? "TBD", cost === null ? "muted" : undefined));
-  return row;
-}
-
-function renderReferenceRow({ method, passed, total, percent, scope, source }) {
-  const row = methodRow(method);
-  const score = [];
-  if (passed !== undefined) score.push(`${passed}/${total}`);
-  if (percent !== undefined) score.push(percentage(percent));
-
-  const provenance = element("td");
-  if (source) {
-    const link = element("a", scope);
-    link.href = source;
-    provenance.append(link);
+  row.append(element("td", compute ?? "TBD", compute === null ? "muted" : undefined));
+  const reportCell = element("td");
+  if (report?.startsWith("https://")) {
+    const link = element("a", "View");
+    link.href = report;
+    link.setAttribute("aria-label", `View report for ${method}`);
+    reportCell.append(link);
   } else {
-    provenance.textContent = scope;
+    reportCell.textContent = "—";
+    reportCell.className = "muted";
   }
-  row.append(element("td", score.join(" = "), "reference-result"), provenance);
+  row.append(reportCell);
+  if (usesLlm && llmCost) {
+    row.append(element("td", `${llmCost.tokens.toLocaleString("en-US")} tokens · $${llmCost.usd}`));
+  } else {
+    row.append(element("td", usesLlm ? "TBD" : "—", "muted"));
+  }
   return row;
 }
 
@@ -55,9 +54,12 @@ async function loadLeaderboard() {
   try {
     const response = await fetch("leaderboard.json");
     if (!response.ok) throw new Error("Could not load leaderboard");
-    const { methods, referenceRuns } = await response.json();
+    const { fullDbFiles, methods, corpusRuns: runs } = await response.json();
     tierRows.replaceChildren(...methods.map(renderTierRow));
-    referenceRows.replaceChildren(...referenceRuns.map(renderReferenceRow));
+    fullDbCount.textContent = `${fullDbFiles.toLocaleString("en-US")} files`;
+    corpusRuns.textContent = "Unranked corpus runs: " + runs.map(
+      ({ shard, percent }) => `shard ${shard} ${percentage(percent)}`,
+    ).join(" · ");
     results.hidden = false;
     statusMessage.textContent = "";
   } catch {

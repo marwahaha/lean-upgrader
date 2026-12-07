@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 SITE = Path(__file__).resolve().parents[1] / "site"
+TIER_SUMMARY = SITE.parent / "benchmarks" / "tiers" / "summary.json"
 
 
 class SiteLinks(HTMLParser):
@@ -43,12 +44,14 @@ class SiteLinks(HTMLParser):
 
 
 class ContestSiteTests(unittest.TestCase):
-    def test_leaderboard_has_separate_tier_and_reference_tables(self):
+    def test_leaderboard_uses_report_card_columns(self):
         page = SiteLinks()
         page.feed((SITE / "index.html").read_text(encoding="utf-8"))
         self.assertEqual(page.column_headers, {
-            "tier-table": ["Method", "10k", "100k", "Full DB (~1.13M files)", "Cost"],
-            "reference-table": ["Method", "Result", "Run"],
+            "tier-table": [
+                "Method", "1k", "10k", "100k", "Full DB", "Compute GPU-hours",
+                "Report", "LLM cost tokens + $",
+            ],
         })
 
     def test_unpublished_tier_scores_and_costs_are_not_populated(self):
@@ -58,8 +61,13 @@ class ContestSiteTests(unittest.TestCase):
         ])
         for row in data["methods"]:
             with self.subTest(method=row["method"]):
-                self.assertEqual(row["scores"], {"10k": None, "100k": None, "full": None})
-                self.assertIsNone(row["cost"])
+                self.assertEqual(row["scores"], {"1k": None, "10k": None, "100k": None, "full": None})
+                self.assertIsNone(row["compute"])
+                self.assertIsNone(row["report"])
+                self.assertIsNone(row["llmCost"])
+                self.assertEqual(row["usesLlm"], row["method"].startswith("Rules + model"))
+        summary = json.loads(TIER_SUMMARY.read_text(encoding="utf-8"))
+        self.assertEqual(data["fullDbFiles"], summary["tiers"]["full"]["total"])
 
     def test_local_navigation_and_assets(self):
         links = SiteLinks()
@@ -71,29 +79,13 @@ class ContestSiteTests(unittest.TestCase):
                 else:
                     self.assertTrue((SITE / target).exists())
 
-    def test_reference_scores_include_scope_and_provenance(self):
+    def test_only_unranked_corpus_runs_are_kept(self):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
-        rows = data["referenceRuns"]
-        self.assertEqual([
-            (row["method"], row.get("passed"), row.get("total"), row.get("percent")) for row in rows
-        ], [
-            ("Rules", 116, 179, round(116 / 179 * 100, 1)),
-            ("Rules", 160, 190, None),
-            ("Rules + model", 170, 190, 89),
-            ("Lean Upgrader · Shard 2", None, None, 98.2),
-            ("Lean Upgrader · Shard 3", None, None, 98.8),
+        self.assertNotIn("referenceRuns", data)
+        self.assertEqual(data["corpusRuns"], [
+            {"shard": 2, "percent": 98.2},
+            {"shard": 3, "percent": 98.8},
         ])
-        self.assertIn("8 candidates each on 25 residual files", rows[2]["scope"])
-        for reference in rows:
-            with self.subTest(method=reference["method"], scope=reference["scope"]):
-                self.assertTrue(reference["scope"])
-                if reference["method"].startswith("Lean Upgrader"):
-                    self.assertNotIn("source", reference)
-                    self.assertEqual(reference["scope"], "Formalpedia corpus run")
-                else:
-                    self.assertTrue(reference["source"].startswith(
-                        "https://github.com/marwahaha/universal-lean-adapter/"
-                    ))
 
     def test_site_files_do_not_use_private_devin_links(self):
         for path in SITE.rglob("*"):

@@ -1,59 +1,41 @@
 {
+  "fullDbFiles": 2419909,
   "methods": [
     {
       "method": "Do nothing",
-      "scores": { "10k": null, "100k": null, "full": null },
-      "cost": null
+      "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+      "compute": null,
+      "report": null,
+      "usesLlm": false,
+      "llmCost": null
     },
     {
       "method": "Rules",
-      "scores": { "10k": null, "100k": null, "full": null },
-      "cost": null
+      "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+      "compute": null,
+      "report": null,
+      "usesLlm": false,
+      "llmCost": null
     },
     {
       "method": "Rules + model (one pass)",
-      "scores": { "10k": null, "100k": null, "full": null },
-      "cost": null
+      "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+      "compute": null,
+      "report": null,
+      "usesLlm": true,
+      "llmCost": null
     },
     {
       "method": "Rules + model (fixed budget)",
-      "scores": { "10k": null, "100k": null, "full": null },
-      "cost": null
+      "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+      "compute": null,
+      "report": null,
+      "usesLlm": true,
+      "llmCost": null
     }
   ],
-  "referenceRuns": [
-    {
-      "method": "Rules",
-      "passed": 116,
-      "total": 179,
-      "percent": 64.8,
-      "scope": "179-file held-out set; no overrides",
-      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
-    },
-    {
-      "method": "Rules",
-      "passed": 160,
-      "total": 190,
-      "scope": "190-file shard sample, rules and fixers",
-      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
-    },
-    {
-      "method": "Rules + model",
-      "passed": 170,
-      "total": 190,
-      "percent": 89,
-      "scope": "Same shard sample; 8 candidates each on 25 residual files",
-      "source": "https://github.com/marwahaha/universal-lean-adapter/blob/268db08/docs/PROCESS.md#results-so-far-v4331---v4340"
-    },
-    {
-      "method": "Lean Upgrader · Shard 2",
-      "percent": 98.2,
-      "scope": "Formalpedia corpus run"
-    },
-    {
-      "method": "Lean Upgrader · Shard 3",
-      "percent": 98.8,
-      "scope": "Formalpedia corpus run"
-    }
+  "corpusRuns": [
+    { "shard": 2, "percent": 98.2 },
+    { "shard": 3, "percent": 98.8 }
   ]
 }
