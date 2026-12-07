@@ -5,28 +5,57 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A contest for upgrading Formalpedia's Lean proofs without changing what they prove.">
   <title>universal-lean-adapter</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <script src="leaderboard.js" defer></script>
 </head>
 <body>
   <header>
     <h1>universal-lean-adapter</h1>
-    <p class="muted">How much of <a href="https://prove2.me/formalpedia">Formalpedia</a> can you upgrade from <span class="upgrade-picker"><select id="upgrade-select" aria-label="Lean upgrade" disabled><option>Lean source → target</option></select></span>?</p>
+    <p class="muted">Lean upgrades can break files. Submit a tool that upgrades <a href="https://prove2.me/formalpedia">Formalpedia</a>; your score is the share of files that still compile.</p>
   </header>
 
   <main>
+    <section class="how-it-works" aria-labelledby="how-heading">
+      <h2 id="how-heading">How it works</h2>
+      <ol>
+        <li>Pick an upgrade and tier.</li>
+        <li>Run your tool on the practice files.</li>
+        <li><a href="https://github.com/marwahaha/universal-lean-adapter/issues/new?title=Contest%20submission%3A%20">Submit your tool and run instructions</a>. We score it on hidden test files.</li>
+      </ol>
+      <p>Definitions and proofs are checked separately. Theorem statements are checked with proofs replaced by <code>sorry</code>; a statement is blocked if a definition it depends on fails.</p>
+    </section>
+
+    <div class="score-controls">
+      <label class="upgrade-control" for="upgrade-select">Lean upgrade
+        <span class="upgrade-picker"><select id="upgrade-select" aria-label="Lean upgrade" disabled><option>Lean source → target</option></select></span>
+      </label>
+      <fieldset id="tier-select" disabled>
+        <legend>Benchmark tier</legend>
+        <div class="tier-switch">
+          <label><input type="radio" name="tier" value="1k" checked><span>Small</span></label>
+          <label><input type="radio" name="tier" value="10k"><span>Medium</span></label>
+          <label><input type="radio" name="tier" value="100k"><span>Large</span></label>
+          <label><input type="radio" name="tier" value="full"><span>Full</span></label>
+        </div>
+      </fieldset>
+    </div>
+
     <noscript><p><a href="leaderboard.json">Open results data</a> or enable JavaScript.</p></noscript>
     <p id="leaderboard-status" role="status"></p>
     <div id="leaderboard-results" hidden>
-      <div class="table-wrap" role="region" aria-label="Tier report card" tabindex="0">
-        <table id="tier-table" aria-label="Tier report card">
+      <div class="score-meta">
+        <h2 id="tier-label"></h2>
+        <a id="tier-manifest" hidden>Open practice file list</a>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="tier-label" tabindex="0">
+        <table id="tier-table" aria-labelledby="tier-label">
           <thead>
             <tr>
               <th scope="col">Ruleset</th>
-              <th scope="col">Small</th>
-              <th scope="col">Medium</th>
-              <th scope="col">Large</th>
-              <th scope="col">Full</th>
+              <th scope="col">Definitions<small data-category="definitions"></small></th>
+              <th scope="col">Theorem statements<small data-category="statements"></small></th>
+              <th scope="col">Proofs<small data-category="proofs"></small></th>
               <th scope="col">Compute</th>
               <th scope="col">Report</th>
               <th scope="col">LLM cost</th>
@@ -35,15 +64,7 @@
           <tbody></tbody>
         </table>
       </div>
-      <p id="tier-details" class="muted"><span data-tier="1k"></span> · <span data-tier="10k"></span> · <span data-tier="100k"></span> · <span data-tier="full"></span> — Compute in GPU-hours · LLM cost in tokens + $</p>
-      <p id="eval-progress" class="muted" hidden></p>
-      <div id="public-dev-results" class="table-wrap" role="region" aria-label="Public dev compile results" tabindex="0" hidden>
-        <table id="public-dev-table">
-          <caption>Public dev compile passes / sampled files</caption>
-          <thead><tr><th scope="col">Tier</th><th scope="col">Lean</th><th scope="col">Statements</th><th scope="col">Definitions</th><th scope="col">Proofs</th></tr></thead>
-          <tbody></tbody>
-        </table>
-      </div>
+      <p class="score-legend muted">TBD = not run yet · Compute in GPU-hours · LLM cost in tokens and dollars<span class="mobile-table-hint"> · Scroll table for more</span></p>
       <p id="corpus-runs" class="muted"></p>
     </div>
 
@@ -55,13 +76,13 @@
 
       <section aria-labelledby="methodology-heading">
         <h2 id="methodology-heading">Methodology</h2>
-        <p><strong>Tiers.</strong> Small ⊂ Medium ⊂ Large ⊂ Full. Counts cover all files in the public dev samples. Module counts in tier links are for the theorem import closures in the original export. Statement and definition compilation are the primary type checks; proof compilation is separate. The <a id="tier-summary">pinned manifests</a> take prefixes of <a href="https://github.com/marwahaha/universal-lean-adapter/blob/main/scripts/make_tiers.py">one seeded shuffle</a>. Tune on public dev; score by the percentage of hidden-test files that pass.</p>
-        <p><strong>Model runs.</strong> One pass tries one repair per unresolved file, with no retries. Fixed budget allows more candidates and rounds under a preset cap. Reports list total GPU-hours, tokens, and cost in US dollars.</p>
+        <p><strong>Practice and test files.</strong> Small, Medium, and Large show practice file counts. Full counts the whole corpus. A <a href="https://github.com/marwahaha/universal-lean-adapter/blob/main/scripts/make_tiers.py">seeded shuffle</a> selects the tiers. See the <a id="tier-summary">pinned manifests</a>; the Full practice list and all test lists are private.</p>
+        <p><strong>Model runs.</strong> One pass tries one repair per failing file. Fixed budget allows more attempts within a set limit.</p>
         <p id="upgrade-model" hidden><strong>Model.</strong> <a id="model-link"></a>. <span id="model-status"></span></p>
       </section>
     </div>
 
-    <p class="submit"><a href="https://github.com/marwahaha/universal-lean-adapter/issues/new?title=Contest%20submission%3A%20">Submit</a> your adapter link and run instructions.</p>
   </main>
+  <footer class="muted"><p id="eval-progress" hidden></p></footer>
 </body>
 </html>

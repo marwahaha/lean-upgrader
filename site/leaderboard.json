@@ -21,7 +21,7 @@
           "1k": { "files": 1000, "sample": { "statements": 99, "definitions": 31, "proofs": 70 }, "statementModules": 14963, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/1k-dev.txt" },
           "10k": { "files": 10000, "sample": { "statements": 944, "definitions": 234, "proofs": 822 }, "statementModules": 45569, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/10k-dev.txt" },
           "100k": { "files": 100000, "sample": { "statements": 9155, "definitions": 2170, "proofs": 8675 }, "statementModules": 107687, "manifest": "https://github.com/marwahaha/universal-lean-adapter/blob/main/benchmarks/tiers/100k-dev.txt" },
-          "full": { "files": 2419909, "manifest": null }
+          "full": { "files": 2419909, "manifest": null, "corpusCounts": { "definitions": 267896, "statements": 1090955, "proofs": 1061058 } }
         }
       },
       "rulesets": [
@@ -32,7 +32,12 @@
           "uses_model": false,
           "budget": null,
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -45,7 +50,12 @@
           "uses_model": false,
           "budget": null,
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -58,7 +68,12 @@
           "uses_model": true,
           "budget": "one-pass",
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -71,7 +86,12 @@
           "uses_model": true,
           "budget": "fixed-budget",
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -84,6 +104,200 @@
           { "shard": 3, "percent": 98.8 }
         ]
       }
+    },
+    {
+      "id": "v4.33.1-v4.34.1",
+      "from": "v4.33.1",
+      "to": "v4.34.1",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.33.1 on the source and v4.34.1 on the target."
+      ],
+      "tiers": {
+        "summary": null,
+        "entries": {
+          "1k": { "files": null, "manifest": null },
+          "10k": { "files": null, "manifest": null },
+          "100k": { "files": null, "manifest": null },
+          "full": { "files": null, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": null,
+          "description": "Migration pack and compiler-error fixers not yet pinned for this pair.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": { "corpusRuns": [] }
+    },
+    {
+      "id": "v4.33.1-v4.35.0",
+      "from": "v4.33.1",
+      "to": "v4.35.0",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.33.1 on the source and v4.35.0 on the target."
+      ],
+      "tiers": {
+        "summary": null,
+        "entries": {
+          "1k": { "files": null, "manifest": null },
+          "10k": { "files": null, "manifest": null },
+          "100k": { "files": null, "manifest": null },
+          "full": { "files": null, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": null,
+          "description": "Migration pack and compiler-error fixers not yet pinned for this pair.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": { "corpusRuns": [] }
     },
     {
       "id": "v4.34.0-v4.34.1",
@@ -114,7 +328,12 @@
           "uses_model": false,
           "budget": null,
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -127,7 +346,12 @@
           "uses_model": false,
           "budget": null,
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -140,7 +364,12 @@
           "uses_model": true,
           "budget": "one-pass",
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -153,7 +382,109 @@
           "uses_model": true,
           "budget": "fixed-budget",
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        }
+      ],
+      "notes": { "corpusRuns": [] }
+    },
+    {
+      "id": "v4.34.0-v4.35.0",
+      "from": "v4.34.0",
+      "to": "v4.35.0",
+      "model": {
+        "name": "Goedel-Prover-V3",
+        "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
+        "status": "Round-1 training is queued."
+      },
+      "rules": [
+        "Use Lean and Mathlib v4.34.0 on the source and v4.35.0 on the target."
+      ],
+      "tiers": {
+        "summary": null,
+        "entries": {
+          "1k": { "files": null, "manifest": null },
+          "10k": { "files": null, "manifest": null },
+          "100k": { "files": null, "manifest": null },
+          "full": { "files": null, "manifest": null }
+        }
+      },
+      "rulesets": [
+        {
+          "name": "Do nothing",
+          "version": null,
+          "description": "Compile the source unchanged on the target.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Renames + compiler fixers",
+          "version": null,
+          "description": "Migration pack and compiler-error fixers not yet pinned for this pair.",
+          "uses_model": false,
+          "budget": null,
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · one pass",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "one-pass",
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
+            "compute": null,
+            "report": null,
+            "llmCost": null
+          }
+        },
+        {
+          "name": "Goedel-Prover-V3 · fixed budget",
+          "version": null,
+          "description": "Planned model repair after the rules and fixers.",
+          "uses_model": true,
+          "budget": "fixed-budget",
+          "results": {
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -191,7 +522,12 @@
           "uses_model": false,
           "budget": null,
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -204,7 +540,12 @@
           "uses_model": false,
           "budget": null,
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -217,7 +558,12 @@
           "uses_model": true,
           "budget": "one-pass",
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null
@@ -230,7 +576,12 @@
           "uses_model": true,
           "budget": "fixed-budget",
           "results": {
-            "scores": { "1k": null, "10k": null, "100k": null, "full": null },
+            "scores": {
+              "1k": { "definitions": null, "statements": null, "proofs": null },
+              "10k": { "definitions": null, "statements": null, "proofs": null },
+              "100k": { "definitions": null, "statements": null, "proofs": null },
+              "full": { "definitions": null, "statements": null, "proofs": null }
+            },
             "compute": null,
             "report": null,
             "llmCost": null

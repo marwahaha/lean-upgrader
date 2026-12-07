@@ -1,6 +1,7 @@
 import json
 import unittest
 from html.parser import HTMLParser
+from itertools import combinations
 from pathlib import Path
 
 
@@ -17,7 +18,8 @@ class SiteLinks(HTMLParser):
         self.table_id = None
         self.in_column_header = False
         self.selects = {}
-        self.tier_details = []
+        self.tier_options = []
+        self.categories = []
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -31,8 +33,10 @@ class SiteLinks(HTMLParser):
             self.ids.add(attrs["id"])
         if tag == "select":
             self.selects[attrs.get("id")] = attrs.get("aria-label")
-        if "data-tier" in attrs:
-            self.tier_details.append((attrs["data-tier"], self.in_column_header))
+        if tag == "input" and attrs.get("name") == "tier":
+            self.tier_options.append((attrs["value"], attrs.get("type"), "checked" in attrs))
+        if "data-category" in attrs:
+            self.categories.append((attrs["data-category"], self.in_column_header))
         if tag in {"a", "link", "script"}:
             target = attrs.get("src" if tag == "script" else "href")
             if target and "://" not in target:
@@ -63,13 +67,20 @@ class ContestSiteTests(unittest.TestCase):
         page.feed((SITE / "index.html").read_text(encoding="utf-8"))
         self.assertEqual(page.column_headers, {
             "tier-table": [
-                "Ruleset", "Small", "Medium", "Large", "Full", "Compute",
+                "Ruleset", "Definitions", "Theorem statements", "Proofs", "Compute",
                 "Report", "LLM cost",
             ],
-            "public-dev-table": ["Tier", "Lean", "Statements", "Definitions", "Proofs"],
         })
-        self.assertIn("tier-details", page.ids)
-        self.assertEqual(page.tier_details, [("1k", False), ("10k", False), ("100k", False), ("full", False)])
+        self.assertIn("tier-label", page.ids)
+        self.assertEqual(page.categories, [("definitions", True), ("statements", True), ("proofs", True)])
+
+    def test_tier_switch_options(self):
+        page = SiteLinks()
+        page.feed((SITE / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual(page.tier_options, [
+            ("1k", "radio", True), ("10k", "radio", False),
+            ("100k", "radio", False), ("full", "radio", False),
+        ])
 
     def test_upgrade_dropdown_and_data_shape(self):
         page = SiteLinks()
@@ -79,7 +90,7 @@ class ContestSiteTests(unittest.TestCase):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
         upgrades = data["upgrades"]
         versions = ("v4.33.1", "v4.34.0", "v4.34.1", "v4.35.0")
-        pairs = list(zip(versions, versions[1:]))
+        pairs = list(combinations(versions, 2))
         self.assertEqual([(upgrade["from"], upgrade["to"]) for upgrade in upgrades], pairs)
         ids = [upgrade["id"] for upgrade in upgrades]
         self.assertEqual(len(set(ids)), len(pairs))
@@ -89,12 +100,12 @@ class ContestSiteTests(unittest.TestCase):
                 self.assertEqual(upgrade["id"], f"{source}-{target}")
                 pin = f"Use Lean and Mathlib {source} on the source and {target} on the target."
                 self.assertIn(pin, upgrade["rules"])
-                self.assertEqual(list(upgrade["tiers"]["entries"]), [tier for tier, _ in page.tier_details])
+                self.assertEqual(list(upgrade["tiers"]["entries"]), [tier for tier, *_ in page.tier_options])
                 if index:
                     self.assertEqual(upgrade["rules"], [pin])
                     self.assertIsNone(upgrade["tiers"]["summary"])
                     self.assertEqual(upgrade["tiers"]["entries"], {
-                        tier: {"files": None, "manifest": None} for tier, _ in page.tier_details
+                        tier: {"files": None, "manifest": None} for tier, *_ in page.tier_options
                     })
         upgrade = upgrades[0]
         self.assertTrue((SITE.parent / "rules" / upgrade["id"]).is_dir())
@@ -116,6 +127,8 @@ class ContestSiteTests(unittest.TestCase):
                     self.assertGreater(entry["statementModules"], entry["sample"]["statements"])
                 else:
                     self.assertIsNone(entry["manifest"])
+                    self.assertEqual(set(entry["corpusCounts"]), {"definitions", "statements", "proofs"})
+                    self.assertEqual(sum(entry["corpusCounts"].values()), tier["total"])
 
     def test_unpublished_tier_scores_and_costs_are_not_populated(self):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
@@ -146,7 +159,10 @@ class ContestSiteTests(unittest.TestCase):
                 self.assertEqual(row["uses_model"], row["budget"] is not None)
                 if row["uses_model"]:
                     self.assertEqual(row["version"], rulesets[1]["version"])
-                self.assertEqual(row["results"]["scores"], {"1k": None, "10k": None, "100k": None, "full": None})
+                self.assertEqual(row["results"]["scores"], {
+                    tier: {"definitions": None, "statements": None, "proofs": None}
+                    for tier in ("1k", "10k", "100k", "full")
+                })
                 self.assertIsNone(row["results"]["compute"])
                 self.assertIsNone(row["results"]["report"])
                 self.assertIsNone(row["results"]["llmCost"])
