@@ -22,7 +22,8 @@ from eval_pairs import MODULE, REPO, VERSIONS, module_path, upgrade_pairs
 
 PASS = {"ok", "cached", "unchanged_ok"}
 COLUMNS = ("Version or pair", "Tier", "Statements", "Statement compiles", "Proofs",
-           "Proof compiles", "Eligible proofs", "Proofs fixed by rules", "Proofs still failing",
+           "Proof compiles", "Eligible proofs", "Proofs unchanged with migrated dependencies",
+           "Proofs fixed by rules", "Proofs still failing",
            "Timeout", "Seconds")
 
 
@@ -68,7 +69,7 @@ def prepare(src, modules, raw_root, min_free_gib):
     return len(seen)
 
 
-def read_build(log, modules):
+def read_build(log, modules, *, migration=False):
     wanted = set(modules)
     rows = {}
     with log.open() as stream:
@@ -77,10 +78,18 @@ def read_build(log, modules):
             if row["status"] == "infrastructure":
                 raise RuntimeError(f"build interrupted in {log}: {row['errors']}")
             if row["module"] in wanted:
-                if row["status"] in PASS:
+                if not migration and row["status"] in PASS:
                     row["status"] = "ok"
                 rows[row["module"]] = row
     return {m: rows.get(m, {"module": m, "status": "not_reported"}) for m in modules}
+
+
+def migration_counts(rows):
+    statuses = [row["status"] for row in rows]
+    fixed = sum(s.startswith("fixed_by_") for s in statuses)
+    unchanged = statuses.count("unchanged_ok")
+    timeouts = statuses.count("timeout")
+    return unchanged, fixed, len(statuses) - unchanged - fixed - timeouts, timeouts
 
 
 def write_progress(path, tier, version, stage, done, total):
@@ -100,7 +109,8 @@ def build(args, tier, stage, key, version, modules, output, rules=None):
         saved = json.loads(result.read_text())
         if saved["modules"] != modules:
             raise ValueError(f"refusing to reuse changed manifest: {key}")
-        return saved
+        if not rules or saved.get("rule_provenance"):
+            return saved
     count = prepare(args.src, modules, args.raw_root, args.min_free_gib)
     print(f"{key}: {len(modules)} roots, {count} modules including dependencies", flush=True)
     roots = dest / "modules.txt"
@@ -141,10 +151,12 @@ def build(args, tier, stage, key, version, modules, output, rules=None):
             write_progress(args.leaderboard_data, tier, version, stage, count, count)
         else:
             subprocess.run(cmd, env=env, check=True)
-        rows = read_build(log, modules)
+        rows = read_build(log, modules, migration=bool(rules))
     else:
         rows = {}
     saved = {"modules": modules, "rows": rows, "seconds": round(time.monotonic() - started, 2)}
+    if rules:
+        saved["rule_provenance"] = True
     temporary = result.with_suffix(".partial")
     temporary.write_text(json.dumps(saved) + "\n")
     temporary.replace(result)
@@ -217,7 +229,7 @@ def main():
             result = build(args, name, "Statements", f"{name}-statements-{version}", version, modules, cache / version)
             summary = statement_summary(result["rows"].values())
             seconds += result["seconds"]
-            rows.append((version, name, len(modules), summary["compiled"], "", "", "", "", "",
+            rows.append((version, name, len(modules), summary["compiled"], "", "", "", "", "", "",
                          summary["statuses"].get("timeout", 0), result["seconds"]))
             report(args.out, rows, notes)
         prior = len(modules), seconds
@@ -233,7 +245,7 @@ def main():
             result = build(args, name, "Proofs unchanged", f"{name}-proofs-{version}", version, modules, cache / version)
             no_op[version] = result["rows"]
             counts = statement_summary(result["rows"].values())
-            rows.append((version, name, "", "", len(modules), counts["compiled"], "", "", "",
+            rows.append((version, name, "", "", len(modules), counts["compiled"], "", "", "", "",
                          counts["statuses"].get("timeout", 0), result["seconds"]))
             report(args.out, rows, notes)
         for old, new in upgrade_pairs(VERSIONS):
@@ -242,11 +254,9 @@ def main():
             pair = f"{old}-{new}"
             result = build(args, name, f"Rules {old} → {new}", f"{name}-rules-{pair}", new, failures,
                            args.out / "rules-build" / pair, REPO / "rules" / pair)
-            statuses = [row["status"] for row in result["rows"].values()]
-            fixed = sum(s == "ok" or s.startswith("fixed_by_") for s in statuses)
-            timeouts = statuses.count("timeout")
+            unchanged, fixed, failed, timeouts = migration_counts(result["rows"].values())
             rows.append((f"{old} → {new}", name, "", "", len(modules), len(eligible) - len(failures),
-                         len(eligible), fixed, len(failures) - fixed - timeouts, timeouts, result["seconds"]))
+                         len(eligible), unchanged, fixed, failed, timeouts, result["seconds"]))
             report(args.out, rows, notes)
     report(args.out, rows, notes)
     (args.out / "DONE").touch()

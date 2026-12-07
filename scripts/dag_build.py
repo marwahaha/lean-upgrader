@@ -203,9 +203,19 @@ def main():
             return "infrastructure", round(time.time() - t, 2), errs or [f"Lean exited {code}"]
         return ("ok" if ok else ("timeout" if code == -1 else "error")), round(time.time() - t, 2), errs
 
+    def record_rule_status(m, status):
+        if a.keep_unchanged:
+            temporary = Path(path(m, ".status.partial"))
+            temporary.write_text(status)
+            temporary.replace(path(m, ".status"))
+
     def build(m):
         if os.path.exists(path(m, ".olean")):
-            return m, "cached", 0, [], None
+            if not (rules and a.keep_unchanged):
+                return m, "cached", 0, [], None
+            provenance = Path(path(m, ".status"))
+            if provenance.is_file():
+                return m, provenance.read_text(), 0, [], None
         os.makedirs(os.path.dirname(path(m, "")), exist_ok=True)
         if not rules:
             st, secs, errs = lean_run(m, src, path(m, ""))
@@ -216,6 +226,7 @@ def main():
         open(dst, "w").write(before)
         st0, secs, errs0 = lean_run(m, mig, path(m, ""))
         if a.keep_unchanged and st0 == "ok":
+            record_rule_status(m, "unchanged_ok")
             return m, "unchanged_ok", secs, [], None
         fixed, edits, _ = apply(before, rules)
         source = "rules"
@@ -233,10 +244,12 @@ def main():
             st1, s1, errs1 = lean_run(m, mig, path(m, ".rules"))
             secs += s1
             if st1 == "ok":
+                status = "ok_cleaned" if st0 == "ok" else "fixed_by_" + how.replace("+", "_")
+                record_rule_status(m, status)
                 for ext in ARTS:
                     if os.path.exists(path(m, ".rules" + ext)): os.replace(path(m, ".rules" + ext), path(m, ext))
                 pair = {"file": m, "before": before, "after": text, "errors_before": errs0, "edits": ed, "source": how}
-                return m, ("ok_cleaned" if st0 == "ok" else "fixed_by_" + how.replace("+", "_")), secs, [], {"pair": pair}
+                return m, status, secs, [], {"pair": pair}
         text, ed = (cands[-1][0], cands[-1][1]) if cands else (before, [])
         if didx and st0 != "ok":
             text, ed, how = cands[-1] if cands else (before, [], "")
@@ -257,11 +270,13 @@ def main():
                 st1, s1, errs1 = lean_run(m, mig, path(m, ".rules"))
                 secs += s1
                 if st1 == "ok":
+                    how = (how + "+" if how else "") + "errfix"
+                    status = "fixed_by_" + how.replace("+", "_")
+                    record_rule_status(m, status)
                     for ext in ARTS:
                         if os.path.exists(path(m, ".rules" + ext)): os.replace(path(m, ".rules" + ext), path(m, ext))
-                    how = (how + "+" if how else "") + "errfix"
                     pair = {"file": m, "before": before, "after": text, "errors_before": errs0, "edits": ed, "source": how}
-                    return m, "fixed_by_" + how.replace("+", "_"), secs, [], {"pair": pair}
+                    return m, status, secs, [], {"pair": pair}
         open(dst, "w").write(before)
         if st0 == "ok":
             return m, ("unchanged_ok_rules_broke" if cands else "unchanged_ok"), secs, errs1[:5], None

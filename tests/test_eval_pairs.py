@@ -2,6 +2,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -10,6 +11,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import check_statements
+import dag_build
 import decl_imports
 import eval_pairs
 import publish_eval_progress
@@ -17,6 +19,49 @@ import run_report_card
 
 
 class EvalPairsTests(unittest.TestCase):
+    def run_rules_dag(self, root, compile_lean):
+        out = root / "build"
+        out.mkdir(exist_ok=True)
+        sources = root / "src" / "Solutions"
+        sources.mkdir(parents=True, exist_ok=True)
+        rules = root / "v4.33.1-v4.34.0"
+        rules.mkdir(exist_ok=True)
+        (rules / "renames.jsonl").write_text('{"old":"Legacy","new":"Replacement","kind":"removed_alias"}\n')
+        for module in ("Unchanged", "Fixed"):
+            (sources / f"{module}.lean").write_text("def example := Legacy\n")
+        log = root / "dag.jsonl"
+        log.unlink(missing_ok=True)
+        cmd = ["dag_build.py", "--ws", str(root), "--src", str(sources.parent), "--out", str(out),
+               "--migrate", str(rules), "--mig-src", str(root / "migrated"), "--log", str(log),
+               "--keep-unchanged", "--log-cached", "--omit-ilean", "-j", "1"]
+
+        def run(command, **kwargs):
+            if command[0] == "lake":
+                return SimpleNamespace(stdout="" if "printenv" in command else "lean")
+            return compile_lean(command)
+
+        with patch.object(sys, "argv", cmd), patch.object(subprocess, "run", side_effect=run), \
+                patch.object(dag_build, "files_used", return_value=0):
+            dag_build.main()
+        return run_report_card.read_build(log, ["Solutions.Unchanged", "Solutions.Fixed"], migration=True)
+
+    def test_rules_report_distinguishes_resumed_fixes_from_unchanged_proofs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def compile_lean(command):
+                src = Path(command[-1])
+                if src.stem == "Fixed" and "Legacy" in src.read_text():
+                    return SimpleNamespace(returncode=1, stdout="", stderr="unknown identifier")
+                Path(command[command.index("-o") + 1]).touch()
+                return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+            first = self.run_rules_dag(root, compile_lean)
+            resumed = self.run_rules_dag(root, lambda command: self.fail("should reuse a classified olean"))
+            for rows in (first, resumed):
+                self.assertEqual([row["status"] for row in rows.values()], ["unchanged_ok", "fixed_by_rules"])
+                self.assertEqual(run_report_card.migration_counts(rows.values()), (1, 1, 0, 0))
+
     def test_progress_relay_uses_current_stage_and_counts_terminal_modules(self):
         log = (
             "1k-dev-statements-v4.33.1: 99 roots, 14963 modules including dependencies\n"
