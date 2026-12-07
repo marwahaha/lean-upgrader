@@ -26,8 +26,8 @@ function renderProgress(progress) {
   if (!progress) return;
   const { tier, version, stage, done, total, updated_at } = progress;
   const count = value => value.toLocaleString("en-US");
-  evalProgress.textContent = `${tier} · ${version} · ${stage}: ${count(done)}/${count(total)} modules processed`;
-  evalProgress.title = `Updated ${updated_at}`;
+  const updated = new Date(updated_at).toISOString().slice(0, 16).replace("T", " ");
+  evalProgress.textContent = `${tier} · ${version} · ${stage}: ${count(done)}/${count(total)} modules processed · Updated ${updated} UTC`;
   evalProgress.hidden = false;
 }
 
