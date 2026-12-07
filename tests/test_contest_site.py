@@ -48,4 +48,15 @@ class ContestSiteTests(unittest.TestCase):
                 reference = rows[entry]["reference"]
                 self.assertEqual(reference["percent"], expected)
                 self.assertTrue(reference["scope"])
-                self.assertTrue(reference["source"].startswith("https://"))
+                if entry.startswith("Lean Upgrader"):
+                    self.assertEqual(reference["source"], "Corpus run")
+                else:
+                    self.assertTrue(reference["source"].startswith(
+                        "https://github.com/marwahaha/universal-lean-adapter/"
+                    ))
+
+    def test_site_files_do_not_use_private_devin_links(self):
+        for path in SITE.rglob("*"):
+            if path.is_file():
+                with self.subTest(path=path.relative_to(SITE)):
+                    self.assertNotIn(b"devin.ai", path.read_bytes().lower())
