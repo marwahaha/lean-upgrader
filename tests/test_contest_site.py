@@ -66,6 +66,7 @@ class ContestSiteTests(unittest.TestCase):
                 "Ruleset", "Small", "Medium", "Large", "Full", "Compute",
                 "Report", "LLM cost",
             ],
+            "public-dev-table": ["Tier", "Lean", "Statements", "Definitions", "Proofs"],
         })
         self.assertIn("tier-details", page.ids)
         self.assertEqual(page.tier_details, [("1k", False), ("10k", False), ("100k", False), ("full", False)])
@@ -105,10 +106,14 @@ class ContestSiteTests(unittest.TestCase):
                 self.assertEqual(entry["files"], tier["total"])
                 if "file" in tier["dev"]:
                     self.assertTrue(entry["manifest"].endswith(f"/benchmarks/tiers/{tier['dev']['file']}"))
-                    workload = entry["statementWorkload"]
-                    self.assertGreater(workload["statements"], 0)
-                    self.assertLess(workload["statements"], tier["dev"]["count"])
-                    self.assertGreater(workload["modules"], workload["statements"])
+                    manifest = (TIER_SUMMARY.parent / tier["dev"]["file"]).read_text().splitlines()
+                    kinds = {"statements": "Theorems", "definitions": "Definitions", "proofs": "Solutions"}
+                    self.assertEqual(entry["sample"], {
+                        kind: sum(path.startswith(prefix + "/") for path in manifest)
+                        for kind, prefix in kinds.items()
+                    })
+                    self.assertEqual(sum(entry["sample"].values()), tier["dev"]["count"])
+                    self.assertGreater(entry["statementModules"], entry["sample"]["statements"])
                 else:
                     self.assertIsNone(entry["manifest"])
 

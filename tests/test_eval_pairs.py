@@ -1,3 +1,4 @@
+import csv
 import io
 import json
 import os
@@ -116,7 +117,7 @@ class EvalPairsTests(unittest.TestCase):
             root = Path(tmp)
             manifest = root / "1k-dev.txt"
             manifest.write_text("Theorems/hex_a/T.lean\nSolutions/hex_a/S.lean\nSolutions/hex_a/Q.lean\n")
-            modules = run_report_card.proof_manifest(manifest)
+            modules = run_report_card.manifest_modules(manifest, "Solutions")
             self.assertEqual(modules, ["Solutions.hex_a.S", "Solutions.hex_a.Q"])
             log = root / "build.jsonl"
             log.write_text('{"module":"Definitions.D","status":"ok"}\n'
@@ -146,11 +147,52 @@ class EvalPairsTests(unittest.TestCase):
                 self.assertIn(f"| {label} |", (out / "report-card.md").read_text())
                 self.assertIn(f",{label},", (out / "report-card.csv").read_text())
 
-    def test_driver_displays_statement_workload_not_manifest_size(self):
-        result = {"modules": ["Theorems.T"], "dependency_modules": 1234}
-        self.assertEqual(run_report_card.statement_workload_label("10k-dev", result),
-                         "Medium (10k-dev) (1 statement · 1,234 modules)")
-        self.assertEqual(run_report_card.statement_workload_label("full", {"modules": []}), "Full (full)")
+    def test_driver_displays_each_sampled_file_kind_not_manifest_size(self):
+        self.assertEqual(run_report_card.workload_label("10k-dev", 944, 234, 822),
+                         "Medium (10k-dev) (944 stmts · 234 defs · 822 proofs)")
+
+    def test_driver_scores_types_and_links_adjacent_regressions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "dev.txt"
+            manifest.write_text("Theorems/T.lean\nDefinitions/D.lean\nSolutions/P.lean\n")
+            out, feed = root / "out", root / "progress.json"
+            src, dst = eval_pairs.VERSIONS[:2]
+
+            def build(args, tier, stage, key, version, modules, output, rules=None):
+                directory = out / key
+                directory.mkdir()
+                entries = []
+                if version == dst and stage == "Definitions":
+                    entries = [{"module": "Definitions.Dependency", "status": "error",
+                                "errors": ["12:1: unknown identifier\nFollow-up"]}]
+                rows = {name: {"module": name, "status": "blocked", "by": "Definitions.Dependency"}
+                        if entries else {"module": name, "status": "ok"} for name in modules}
+                (directory / "build.jsonl").write_text(
+                    "".join(json.dumps(row) + "\n" for row in [*entries, *rows.values()]))
+                if not rules:
+                    self.assertEqual(output, out / "unchanged" / version)
+                return {"modules": modules, "rows": rows, "seconds": 1}
+
+            argv = ["driver", "--src", tmp, "--env-root", tmp, "--out", str(out),
+                    "--tier", "1k-dev", str(manifest), "--leaderboard-data", str(feed)]
+            with patch.object(sys, "argv", argv), patch.object(run_report_card, "build", side_effect=build):
+                run_report_card.main()
+            card = (out / "report-card.csv").read_text().splitlines()
+            rows = list(csv.DictReader(card))
+            self.assertEqual([(r["Definitions"], r["Definition compiles"]) for r in rows[:2]],
+                             [("1", "1"), ("1", "0")])
+            self.assertTrue(all(None not in row and None not in row.values() for row in rows))
+            rel = f"type-breakage/1k-dev/{src}-{dst}.jsonl"
+            self.assertIn(f"]({rel})", (out / "report-card.md").read_text())
+            diagnostic = json.loads((out / rel).read_text())
+            self.assertEqual(diagnostic, {"module": "Definitions.D", "kind": "definition", "status": "blocked",
+                                          "diagnostic_module": "Definitions.Dependency", "diagnostic_status": "error",
+                                          "first_diagnostic": "12:1: unknown identifier"})
+            self.assertEqual(json.loads((out / f"type-breakage/1k-dev/{dst}.jsonl").read_text()), diagnostic)
+            counts = json.loads(feed.read_text())["progress"]["compile_counts"]["1k-dev"]
+            self.assertEqual(counts[dst]["definitions"], {"passed": 0, "total": 1})
+            self.assertEqual(counts[dst]["proofs"], {"passed": 1, "total": 1})
 
     def test_driver_creates_rules_output_before_starting_dag_build(self):
         with tempfile.TemporaryDirectory() as tmp:

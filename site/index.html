@@ -37,6 +37,13 @@
       </div>
       <p id="tier-details" class="muted"><span data-tier="1k"></span> · <span data-tier="10k"></span> · <span data-tier="100k"></span> · <span data-tier="full"></span> — Compute in GPU-hours · LLM cost in tokens + $</p>
       <p id="eval-progress" class="muted" hidden></p>
+      <div id="public-dev-results" class="table-wrap" role="region" aria-label="Public dev compile results" tabindex="0" hidden>
+        <table id="public-dev-table">
+          <caption>Public dev compile passes / sampled files</caption>
+          <thead><tr><th scope="col">Tier</th><th scope="col">Lean</th><th scope="col">Statements</th><th scope="col">Definitions</th><th scope="col">Proofs</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
       <p id="corpus-runs" class="muted"></p>
     </div>
 
@@ -48,7 +55,7 @@
 
       <section aria-labelledby="methodology-heading">
         <h2 id="methodology-heading">Methodology</h2>
-        <p><strong>Tiers.</strong> Small ⊂ Medium ⊂ Large ⊂ Full. Counts show public-dev theorem statements after source exclusions, not hidden-test sizes or passes. Tier links include their transitive build module counts. The <a id="tier-summary">pinned manifests</a> take prefixes of <a href="https://github.com/marwahaha/universal-lean-adapter/blob/main/scripts/make_tiers.py">one seeded shuffle</a>. Tune on public dev; score by the percentage of hidden-test files that pass.</p>
+        <p><strong>Tiers.</strong> Small ⊂ Medium ⊂ Large ⊂ Full. Counts cover all files in the public dev samples. Module counts in tier links are for the theorem import closures in the original export. Statement and definition compilation are the primary type checks; proof compilation is separate. The <a id="tier-summary">pinned manifests</a> take prefixes of <a href="https://github.com/marwahaha/universal-lean-adapter/blob/main/scripts/make_tiers.py">one seeded shuffle</a>. Tune on public dev; score by the percentage of hidden-test files that pass.</p>
         <p><strong>Model runs.</strong> One pass tries one repair per unresolved file, with no retries. Fixed budget allows more candidates and rounds under a preset cap. Reports list total GPU-hours, tokens, and cost in US dollars.</p>
         <p id="upgrade-model" hidden><strong>Model.</strong> <a id="model-link"></a>. <span id="model-status"></span></p>
       </section>

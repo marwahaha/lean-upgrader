@@ -12,7 +12,7 @@ import subprocess
 import time
 
 
-STAGE = re.compile(r"([\w-]+)-(statements|proofs|rules)-(v[\d.]+)(?:-(v[\d.]+))?: "
+STAGE = re.compile(r"([\w-]+)-(statements|definitions|proofs|rules)-(v[\d.]+)(?:-(v[\d.]+))?: "
                    r"\d+ roots, (\d+) modules including dependencies")
 TICK = re.compile(r"\[\d+s\] \d+/\d+ ({.*}) files=\d+")
 FIELDS = ("tier", "version", "stage", "done", "total")
@@ -23,7 +23,7 @@ def from_log(log):
     for line in log.splitlines():
         if match := STAGE.fullmatch(line):
             tier, stage, version, target, total = match.groups()
-            label = {"statements": "Statements", "proofs": "Proofs unchanged",
+            label = {"statements": "Statements", "definitions": "Definitions", "proofs": "Proofs unchanged",
                      "rules": f"Rules {version} → {target}"}[stage]
             snapshot = dict(tier=tier, version=target or version, stage=label, done=0, total=int(total))
         elif snapshot and (match := TICK.fullmatch(line)):
@@ -55,9 +55,10 @@ def publish(site, branch, progress):
     path = site / "site" / "leaderboard.json"
     source = path.read_text(encoding="utf-8")
     previous = json.loads(source).get("progress", {})
-    if all(previous.get(key) == progress[key] for key in FIELDS):
+    fields = (*FIELDS, *(key for key in ("corpus_commit", "compile_counts") if key in progress))
+    if all(previous.get(key) == progress[key] for key in fields):
         return
-    value = {key: progress[key] for key in FIELDS}
+    value = {key: progress[key] for key in fields}
     value["updated_at"] = progress.get("updated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds")
     line = "  \"progress\": " + json.dumps(value, ensure_ascii=False) + ",\n"
     source = re.sub(r'^  "progress": .*\n', "", source, count=1, flags=re.M)

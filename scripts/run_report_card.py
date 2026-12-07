@@ -21,22 +21,23 @@ from eval_pairs import MODULE, REPO, VERSIONS, module_path, tier_label, upgrade_
 
 
 PASS = {"ok", "cached", "unchanged_ok"}
-COLUMNS = ("Version or pair", "Tier", "Statements", "Statement compiles", "Proofs",
+COLUMNS = ("Version or pair", "Tier", "Statements", "Statement compiles", "Definitions",
+           "Definition compiles", "Proofs",
            "Proof compiles", "Eligible proofs", "Proofs unchanged with migrated dependencies",
            "Proofs fixed by rules", "Proofs still failing",
            "Timeout", "Seconds")
 
 
-def proof_manifest(path):
+def manifest_modules(path, kind):
     modules = []
     for line in path.read_text(encoding="utf-8").splitlines():
-        if line.startswith("Solutions/"):
+        if line.startswith(f"{kind}/"):
             module = line.removesuffix(".lean").replace("/", ".")
             if not line.endswith(".lean") or module_path(module).as_posix() != line or not MODULE.fullmatch(module):
-                raise ValueError(f"invalid proof path: {line!r}")
+                raise ValueError(f"invalid {kind} path: {line!r}")
             modules.append(module)
     if len(set(modules)) != len(modules):
-        raise ValueError(f"duplicate proof paths: {path}")
+        raise ValueError(f"duplicate {kind} paths: {path}")
     return modules
 
 
@@ -94,11 +95,64 @@ def migration_counts(rows):
 
 def write_progress(path, tier, version, stage, done, total):
     data = json.loads(path.read_text()) if path.is_file() else {}
-    data["progress"] = {"tier": tier, "version": version, "stage": stage, "done": done,
-                        "total": total, "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    data.setdefault("progress", {}).update(
+        tier=tier, version=version, stage=stage, done=done, total=total,
+        updated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    )
+    write_data(path, data)
+
+
+def write_data(path, data):
     partial = path.with_suffix(".json.partial")
     partial.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     partial.replace(path)
+
+
+def publish_compile_counts(path, tier, version, **counts):
+    if path:
+        data = json.loads(path.read_text()) if path.is_file() else {}
+        results = data.setdefault("progress", {}).setdefault("compile_counts", {})
+        results.setdefault(tier, {}).setdefault(version, {}).update(counts)
+        write_data(path, data)
+
+
+def score(summary):
+    return {"passed": summary["compiled"], "total": summary["total"]}
+
+
+def first_diagnostic(module, build_rows):
+    row = build_rows[module]
+    seen = {module}
+    while (blocker := row.get("by")) and blocker in build_rows and blocker not in seen:
+        seen.add(blocker)
+        module, row = blocker, build_rows[blocker]
+    first = next((line.strip() for error in row.get("errors", [])
+                  for line in error.splitlines() if line.strip()), "")
+    return {"diagnostic_module": module, "diagnostic_status": row["status"], "first_diagnostic": first}
+
+
+def type_failures(out, tier, version, stages):
+    target_dir = out / "type-breakage" / tier
+    target_dir.mkdir(parents=True, exist_ok=True)
+    path = target_dir / f"{version}.jsonl"
+    failures = {}
+    for kind, (key, result) in stages.items():
+        if not result["modules"]:
+            continue
+        log = out / key / "build.jsonl"
+        with log.open() as stream:
+            build_rows = {row["module"]: row for row in map(json.loads, stream)}
+        for module, row in result["rows"].items():
+            if row["status"] not in PASS:
+                build_rows.setdefault(module, row)
+                failures[module] = {"module": module, "kind": kind, "status": row["status"],
+                                    **first_diagnostic(module, build_rows)}
+    write_failures(path, failures.values())
+    return failures
+
+
+def write_failures(path, failures):
+    path.write_text("".join(json.dumps(row, ensure_ascii=False) + "\n" for row in failures), encoding="utf-8")
 
 
 def build(args, tier, stage, key, version, modules, output, rules=None):
@@ -180,12 +234,8 @@ def report(out, rows, notes):
     )
 
 
-def statement_workload_label(tier, result):
-    name = tier_label(tier)
-    count = len(result["modules"])
-    modules = result.get("dependency_modules")
-    statements = "statement" if count == 1 else "statements"
-    return name if modules is None else f"{name} ({count:,} {statements} · {modules:,} modules)"
+def workload_label(tier, statements, definitions, proofs):
+    return f"{tier_label(tier)} ({statements:,} stmts · {definitions:,} defs · {proofs:,} proofs)"
 
 
 def main():
@@ -219,45 +269,70 @@ def main():
     (args.out / "DONE").unlink(missing_ok=True)
     cache = args.reuse_unchanged or args.out / "unchanged"
     rows = []
-    notes = ["Statements use the exported theorem stubs; proofs use the original solution files.",
+    notes = ["Primary type scores count exported theorem stubs and sampled definitions separately. "
+             "Secondary proof scores use the original solution files.",
              "Migration grades below are compilation only, not trusted statement/axiom grades."]
     active = []
     tier_labels = {}
     prior = None
     for name, manifest in tiers:
         modules = statement_manifest(manifest)
+        definitions = manifest_modules(manifest, "Definitions")
+        proofs = manifest_modules(manifest, "Solutions")
+        type_count = len(modules) + len(definitions)
+        tier_labels[name] = workload_label(name, len(modules), len(definitions), len(proofs))
         if args.max_last_tier_hours is not None and name == tiers[-1][0]:
             count, seconds = prior
-            estimate = seconds * len(modules) / count / 3600
-            notes.append(f"{tier_label(name)} statements projected at {estimate:.2f} h from the previous tier.")
+            estimate = seconds * type_count / count / 3600
+            notes.append(f"{tier_label(name)} type checks projected at {estimate:.2f} h from the previous tier.")
             if estimate > args.max_last_tier_hours:
                 notes.append(f"{tier_label(name)} skipped: projection exceeds the time gate.")
                 break
         active.append((name, manifest))
         seconds = 0
+        successful, failed = {}, {}
         for version in VERSIONS:
-            result = build(args, name, "Statements", f"{name}-statements-{version}", version, modules, cache / version)
-            if name not in tier_labels or "dependency_modules" in result:
-                tier_labels[name] = statement_workload_label(name, result)
-            summary = statement_summary(result["rows"].values())
-            seconds += result["seconds"]
-            rows.append((version, tier_labels[name], len(modules), summary["compiled"], "", "", "", "", "", "",
-                         summary["statuses"].get("timeout", 0), result["seconds"]))
+            stmt_key = f"{name}-statements-{version}"
+            def_key = f"{name}-definitions-{version}"
+            result = build(args, name, "Statements", stmt_key, version, modules, cache / version)
+            def_result = build(args, name, "Definitions", def_key, version, definitions, cache / version)
+            summary, def_summary = (statement_summary(r["rows"].values()) for r in (result, def_result))
+            elapsed = result["seconds"] + def_result["seconds"]
+            seconds += elapsed
+            rows.append((version, tier_labels[name], len(modules), summary["compiled"],
+                         len(definitions), def_summary["compiled"], "", "", "", "", "", "",
+                         sum(s["statuses"].get("timeout", 0) for s in (summary, def_summary)), elapsed))
+            successful[version] = {row["module"] for r in (result, def_result) for row in r["rows"].values()
+                                   if row["status"] in PASS}
+            failed[version] = type_failures(args.out, name, version, {
+                "statement": (stmt_key, result), "definition": (def_key, def_result),
+            })
+            notes.append(f"{tier_label(name)} [{version} type failures](type-breakage/{name}/{version}.jsonl).")
+            publish_compile_counts(args.leaderboard_data, name, version,
+                                   statements=score(summary), definitions=score(def_summary))
             report(args.out, rows, notes)
-        prior = len(modules), seconds
-        notes.append(f"{tier_labels[name]}: {len(VERSIONS) * len(modules) / seconds:.3f} statement-version checks/s "
-                     f"including dependency build time (reused modules are cached).")
+        for old, new in upgrade_pairs(VERSIONS):
+            pair = f"{old}-{new}"
+            write_failures(args.out / "type-breakage" / name / f"{pair}.jsonl",
+                           (row for module, row in failed[new].items()
+                            if module in successful[old] and row["status"] != "not_reported"))
+            notes.append(f"{tier_label(name)} [{old} → {new} type regressions](type-breakage/{name}/{pair}.jsonl).")
+        prior = type_count, seconds
+        if seconds:
+            notes.append(f"{tier_labels[name]}: {len(VERSIONS) * type_count / seconds:.3f} type-version checks/s "
+                         f"including dependency build time (reused modules are cached).")
         report(args.out, rows, notes)
         (args.out / f"{name}-STATEMENTS-DONE").touch()
 
     for name, manifest in active:
-        modules = proof_manifest(manifest)
+        modules = manifest_modules(manifest, "Solutions")
         no_op = {}
         for version in VERSIONS:
             result = build(args, name, "Proofs unchanged", f"{name}-proofs-{version}", version, modules, cache / version)
             no_op[version] = result["rows"]
             counts = statement_summary(result["rows"].values())
-            rows.append((version, tier_labels[name], "", "", len(modules), counts["compiled"], "", "", "", "",
+            publish_compile_counts(args.leaderboard_data, name, version, proofs=score(counts))
+            rows.append((version, tier_labels[name], "", "", "", "", len(modules), counts["compiled"], "", "", "", "",
                          counts["statuses"].get("timeout", 0), result["seconds"]))
             report(args.out, rows, notes)
         for old, new in upgrade_pairs(VERSIONS):
@@ -267,7 +342,7 @@ def main():
             result = build(args, name, f"Rules {old} → {new}", f"{name}-rules-{pair}", new, failures,
                            args.out / "rules-build" / pair, REPO / "rules" / pair)
             unchanged, fixed, failed, timeouts = migration_counts(result["rows"].values())
-            rows.append((f"{old} → {new}", tier_labels[name], "", "", len(modules), len(eligible) - len(failures),
+            rows.append((f"{old} → {new}", tier_labels[name], "", "", "", "", len(modules), len(eligible) - len(failures),
                          len(eligible), unchanged, fixed, failed, timeouts, result["seconds"]))
             report(args.out, rows, notes)
     report(args.out, rows, notes)
