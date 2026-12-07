@@ -1,0 +1,131 @@
+const upgradeSelect = document.querySelector("#upgrade-select");
+const results = document.querySelector("#leaderboard-results");
+const tierRows = results.querySelector("#tier-table tbody");
+const tierHeaders = results.querySelectorAll("[data-tier]");
+const tierSummary = document.querySelector("#tier-summary");
+const corpusRuns = results.querySelector("#corpus-runs");
+const contestRules = results.querySelector("#contest-rules");
+const upgradeModel = document.querySelector("#upgrade-model");
+const modelLink = upgradeModel.querySelector("#model-link");
+const modelStatus = upgradeModel.querySelector("#model-status");
+const statusMessage = document.querySelector("#leaderboard-status");
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function percentage(value) {
+  return value === null ? "TBD" : `${value}%`;
+}
+
+function renderRuleset({ name, description, uses_model, results: { scores, compute, report, llmCost } }) {
+  const row = element("tr");
+  const heading = element("th", name);
+  heading.scope = "row";
+  heading.title = description;
+  row.append(heading);
+  for (const header of tierHeaders) {
+    const score = scores[header.dataset.tier];
+    row.append(element("td", percentage(score), score === null ? "muted" : undefined));
+  }
+  row.append(element("td", compute ?? "TBD", compute === null ? "muted" : undefined));
+  const reportCell = element("td");
+  if (report?.startsWith("https://")) {
+    const link = element("a", "View");
+    link.href = report;
+    link.setAttribute("aria-label", `View report for ${name}`);
+    reportCell.append(link);
+  } else {
+    reportCell.textContent = "—";
+    reportCell.className = "muted";
+  }
+  row.append(reportCell);
+  if (uses_model && llmCost) {
+    row.append(element("td", `${llmCost.tokens.toLocaleString("en-US")} tokens · $${llmCost.usd}`));
+  } else {
+    row.append(element("td", uses_model ? "TBD" : "—", "muted"));
+  }
+  return row;
+}
+
+function renderUpgrade({ id, rules, rulesets, tiers, notes, model }) {
+  upgradeSelect.value = id;
+  tierRows.replaceChildren(...rulesets.map(renderRuleset));
+  for (const header of tierHeaders) {
+    const { files, manifest } = tiers.entries[header.dataset.tier];
+    if (files === null) {
+      header.textContent = "TBD";
+    } else if (manifest) {
+      const count = files.toLocaleString("en-US");
+      const link = element("a", count);
+      link.href = manifest;
+      link.setAttribute("aria-label", `Dev manifest for the ${header.dataset.tier} tier (${count} files total)`);
+      header.replaceChildren(link);
+    } else {
+      header.textContent = `${files.toLocaleString("en-US")} files`;
+    }
+  }
+  if (tiers.summary) {
+    tierSummary.href = tiers.summary;
+    tierSummary.textContent = "pinned manifests";
+  } else {
+    tierSummary.removeAttribute("href");
+    tierSummary.textContent = "tier manifests";
+  }
+  contestRules.replaceChildren(...rules.map(rule => element("li", rule)));
+  const runs = notes.corpusRuns;
+  corpusRuns.hidden = !runs.length;
+  corpusRuns.textContent = runs.length ? "Unranked corpus runs: " + runs.map(
+    ({ shard, percent }) => `shard ${shard} ${percentage(percent)}`,
+  ).join(" · ") : "";
+  upgradeModel.hidden = !model;
+  if (model) {
+    modelLink.href = model.url;
+    modelLink.textContent = model.name;
+    modelStatus.textContent = model.status;
+  }
+}
+
+function setupUpgrades(upgrades) {
+  const byId = new Map(upgrades.map(upgrade => [upgrade.id, upgrade]));
+  upgradeSelect.replaceChildren(...upgrades.map(({ id, from, to }) => {
+    const option = element("option", `Lean ${from} → ${to}`);
+    option.value = id;
+    return option;
+  }));
+  const renderFromUrl = () => {
+    const selected = new URL(location.href).searchParams.get("upgrade");
+    renderUpgrade(byId.get(selected) ?? upgrades[0]);
+  };
+  renderFromUrl();
+  upgradeSelect.disabled = false;
+  upgradeSelect.addEventListener("change", () => {
+    const upgrade = byId.get(upgradeSelect.value);
+    const url = new URL(location.href);
+    url.searchParams.set("upgrade", upgrade.id);
+    history.pushState(null, "", url);
+    renderUpgrade(upgrade);
+  });
+  window.addEventListener("popstate", renderFromUrl);
+}
+
+async function loadLeaderboard() {
+  statusMessage.textContent = "Loading results…";
+  try {
+    const response = await fetch("leaderboard.json");
+    if (!response.ok) throw new Error("Could not load leaderboard");
+    const { upgrades } = await response.json();
+    setupUpgrades(upgrades);
+    results.hidden = false;
+    statusMessage.textContent = "";
+  } catch {
+    const data = element("a", "results data");
+    data.href = "leaderboard.json";
+    statusMessage.replaceChildren("The leaderboard couldn’t load. Try refreshing or open the ", data, ".");
+  }
+}
+
+loadLeaderboard();

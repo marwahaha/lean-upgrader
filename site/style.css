@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light dark;
+  --background: #fafaf9;
+  --text: #1f2422;
+  --muted: #555d59;
+  --line: #dedfdb;
+  --accent: #176448;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171918;
+    --text: #edf0ed;
+    --muted: #a9b2ac;
+    --line: #363d38;
+    --accent: #8dd3ae;
+  }
+}
+
+body {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: clamp(2rem, 7vw, 4rem) 1.25rem 2rem;
+  background: var(--background);
+  color: var(--text);
+  font: 1rem/1.55 system-ui, sans-serif;
+}
+
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.55rem, 5vw, 2.25rem); line-height: 1.2; letter-spacing: -.035em; overflow-wrap: anywhere; }
+h1 + p { margin-top: .5rem; }
+a { color: var(--accent); text-underline-offset: .17em; }
+a:hover { text-decoration-thickness: 2px; }
+select { font: inherit; color: var(--text); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+main { margin-top: 1.5rem; }
+.muted { color: var(--muted); }
+
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
+th, td { padding: .5rem .65rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { color: var(--muted); font-size: .8rem; font-weight: 650; white-space: nowrap; }
+tbody th { font-weight: 620; }
+tr > :first-child { padding-left: 0; }
+tr > :last-child { padding-right: 0; }
+#tier-table :is(th, td):not(:first-child) { text-align: center; }
+#tier-table thead th:first-child { min-width: 11rem; }
+#tier-table thead small { display: block; font-size: .75rem; font-weight: 400; }
+#tier-table tbody td { font-variant-numeric: tabular-nums; }
+
+.table-wrap { overflow-x: auto; }
+#tier-table { min-width: 37rem; }
+#corpus-runs { margin-top: .55rem; font-size: .8rem; }
+.methodology, .submit { margin-top: 1.5rem; font-size: .875rem; }
+h2 { font-size: .95rem; }
+.methodology p { margin-top: .35rem; }
+.methodology ul { margin: .35rem 0 0; padding-left: 1.15rem; }
+
+@media (max-width: 36rem) {
+  body { padding-inline: .85rem; }
+  th, td { padding-inline: .35rem; }
+}
