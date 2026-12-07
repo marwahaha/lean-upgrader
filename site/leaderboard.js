@@ -46,12 +46,13 @@ function renderCompileCounts(compileCounts) {
 
 function renderProgress(progress) {
   if (!progress) return;
+  renderCompileCounts(progress.compile_counts);
+  evalProgress.hidden = !progress.tier;
+  if (evalProgress.hidden) return;
   const { tier, version, stage, done, total, updated_at } = progress;
   const tierName = tierLabels[tier.replace(/-dev$/, "")] ?? tier;
   const updated = new Date(updated_at).toISOString().slice(0, 16).replace("T", " ");
   evalProgress.textContent = `${tierName} · ${version} · ${stage}: ${count(done)}/${count(total)} modules processed · Updated ${updated} UTC`;
-  evalProgress.hidden = false;
-  renderCompileCounts(progress.compile_counts);
 }
 
 async function refreshProgress(source) {

@@ -112,6 +112,22 @@ class EvalPairsTests(unittest.TestCase):
             })
             self.assertTrue(data["progress"]["updated_at"].endswith("+00:00"))
 
+    def test_progress_relay_publishes_cached_counts_without_a_stage_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            board = root / "site" / "leaderboard.json"
+            board.parent.mkdir()
+            board.write_text('{\n  "progress": {"tier": "old", "updated_at": "old"},\n  "upgrades": []\n}\n')
+            feed = root / "feed.json"
+            run_report_card.publish_compile_counts(feed, "1k-dev", "v4.33.1",
+                                                   definitions={"passed": 31, "total": 31})
+            progress = json.loads(feed.read_text())["progress"]
+            with patch.object(publish_eval_progress.subprocess, "check_output",
+                              side_effect=["devin/data", "", "", "", ""]) as git:
+                publish_eval_progress.publish(root, "devin/data", progress)
+            self.assertEqual(json.loads(board.read_text()), {"upgrades": [], "progress": progress})
+            self.assertEqual(git.call_args.args[0][-3:], ["push", "origin", "HEAD:refs/heads/devin/data"])
+
     def test_driver_projects_proof_paths_and_counts_resumed_oleans(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

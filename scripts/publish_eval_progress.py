@@ -47,6 +47,12 @@ def snapshot(host, remote):
 
 
 def publish(site, branch, progress):
+    has_stage = all(key in progress for key in FIELDS)
+    if not has_stage and "compile_counts" not in progress:
+        return
+    fields = FIELDS if has_stage else ()
+    fields += tuple(key for key in ("corpus_commit", "compile_counts") if key in progress)
+
     def git(*args):
         return subprocess.check_output(["git", "-C", str(site), *args], text=True).strip()
 
@@ -55,18 +61,21 @@ def publish(site, branch, progress):
     path = site / "site" / "leaderboard.json"
     source = path.read_text(encoding="utf-8")
     previous = json.loads(source).get("progress", {})
-    fields = (*FIELDS, *(key for key in ("corpus_commit", "compile_counts") if key in progress))
-    if all(previous.get(key) == progress[key] for key in fields):
-        return
     value = {key: progress[key] for key in fields}
-    value["updated_at"] = progress.get("updated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if {key: item for key, item in previous.items() if key != "updated_at"} == value:
+        return
+    if has_stage:
+        value["updated_at"] = progress.get("updated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds")
+        summary = f"{value['tier']} · {value['version']} · {value['stage']}: {value['done']}/{value['total']}"
+    else:
+        summary = "public dev compile counts"
     line = "  \"progress\": " + json.dumps(value, ensure_ascii=False) + ",\n"
     source = re.sub(r'^  "progress": .*\n', "", source, count=1, flags=re.M)
     path.write_text(source.replace("{\n", "{\n" + line, 1), encoding="utf-8")
     git("add", "--", "site/leaderboard.json")
-    git("commit", "-m", f"Update {value['tier']} {value['version']} evaluation progress")
+    git("commit", "-m", f"Update evaluation data: {summary}")
     git("push", "origin", f"HEAD:refs/heads/{branch}")
-    print(f"{value['tier']} {value['version']} {value['stage']}: {value['done']}/{value['total']}", flush=True)
+    print(summary, flush=True)
 
 
 def main():
