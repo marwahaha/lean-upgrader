@@ -36,14 +36,14 @@ def module_path(module):
 
 
 def upgrade_pairs(versions):
-    adjacent = list(zip(versions, versions[1:]))
-    return adjacent + [(old, new) for i, old in enumerate(versions) for new in versions[i + 2:]]
+    return list(zip(versions, versions[1:]))
 
 
-def version_key(version):
-    if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError(f"invalid version tag: {version}")
-    return tuple(map(int, version[1:].split(".")))
+def is_consecutive_version_range(versions):
+    return len(versions) >= 2 and any(
+        tuple(versions) == VERSIONS[start:start + len(versions)]
+        for start in range(len(VERSIONS) - len(versions) + 1)
+    )
 
 
 def error_kind(message):
@@ -280,7 +280,7 @@ def main():
     ap.add_argument("--references", type=Path,
                     help="trusted reference tree: VERSION/Module/Path.lean")
     ap.add_argument("--versions", nargs="+", default=VERSIONS,
-                    help="ascending Lean release tags (default: all four supported versions)")
+                    help="consecutive supported Lean release tags (default: all four supported versions)")
     ap.add_argument("--source", action="append", required=True, metavar="VERSION=DIR",
                     help="source tree for a version; missing files use verified output from the previous pair")
     ap.add_argument("--rules-root", type=Path, default=REPO / "rules")
@@ -288,12 +288,8 @@ def main():
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=120)
     a = ap.parse_args()
-    try:
-        keys = [version_key(v) for v in a.versions]
-    except ValueError as exc:
-        ap.error(str(exc))
-    if len(keys) < 2 or keys != sorted(set(keys)) or keys[0] < version_key(VERSIONS[0]):
-        ap.error("expected at least two increasing version tags, starting at v4.33.1 or later")
+    if not is_consecutive_version_range(a.versions):
+        ap.error("expected at least two consecutive supported versions: " + ", ".join(VERSIONS))
     sources = {}
     for item in a.source:
         version, sep, directory = item.partition("=")
@@ -317,8 +313,7 @@ def main():
         ap.error("tier manifests must be nested subsets of --manifest")
     compilers = {v: LeanCompiler(a.env_root / v, v, a.timeout) for v in a.versions}
     a.out.mkdir(parents=True, exist_ok=True)
-    previous, summaries, cohorts, source_results = {}, {}, {}, {}
-    adjacent = set(zip(a.versions, a.versions[1:]))
+    previous, summaries, cohorts = {}, {}, {}
     report = []
     table = ["| Pair | Source eligible | Unchanged | Fixed by rules | Still failing | Target timeout/infra |",
              "|---|---:|---:|---:|---:|---:|"]
@@ -343,15 +338,13 @@ def main():
             return row, text
 
         with ThreadPoolExecutor(a.j) as pool, (a.out / f"{key}.jsonl").open("w") as out:
-            if old not in source_results:
-                source_results[old] = list(pool.map(check_source, modules))
-            for row, text in pool.map(one, source_results[old]):
+            source_results = list(pool.map(check_source, modules))
+            for row, text in pool.map(one, source_results):
                 rows.append(row)
                 if text is not None:
                     verified[row["module"]] = text
                 print(json.dumps(row), file=out, flush=True)
-        if pair in adjacent:
-            previous[new] = verified
+        previous[new] = verified
         cohorts[key] = {r["module"]: r["status"] for r in rows if "baseline" in r}
         summary = summaries[key] = summarize(rows)
         report.extend(report_row(pair, tier, summarize([row for row in rows if row["module"] in cohort]))

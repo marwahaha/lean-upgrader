@@ -9,9 +9,6 @@ These six proof files are a smoke test, not a scored Formalpedia tier. Later sou
 | v4.33.1 → v4.34.0 | six-file smoke | 6 | 6 | 3 | 1 | Not graded | Not graded | 2 | 0 | 0 |
 | v4.34.0 → v4.34.1 | six-file smoke | 6 | 4 | 4 | 0 | Not graded | Not graded | 0 | 0 | 0 |
 | v4.34.1 → v4.35.0 | six-file smoke | 6 | 4 | 4 | 0 | Not graded | Not graded | 0 | 0 | 0 |
-| v4.33.1 → v4.34.1 | six-file smoke | 6 | 6 | 3 | 0 | Not graded | Not graded | 3 | 0 | 0 |
-| v4.33.1 → v4.35.0 | six-file smoke | 6 | 6 | 3 | 0 | Not graded | Not graded | 3 | 0 | 0 |
-| v4.34.0 → v4.35.0 | six-file smoke | 6 | 4 | 4 | 0 | Not graded | Not graded | 0 | 0 | 0 |
 
 ## Formalpedia statement checks
 

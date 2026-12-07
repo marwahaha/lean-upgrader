@@ -154,13 +154,14 @@ class EvalPairsTests(unittest.TestCase):
                 run_report_card.build(args, "1k", "Rules", "stage", "v4.34.0", ["Solutions.X"],
                                       output, root / "rules")
 
-    def test_fills_every_forward_pair_and_runs_adjacent_pairs_first(self):
+    def test_runs_only_adjacent_pairs_in_order(self):
+        self.assertEqual(eval_pairs.upgrade_pairs(eval_pairs.VERSIONS), [
+            ("v4.33.1", "v4.34.0"), ("v4.34.0", "v4.34.1"), ("v4.34.1", "v4.35.0"),
+        ])
         versions = (*eval_pairs.VERSIONS, "v4.100.0")
-        pairs = eval_pairs.upgrade_pairs(versions)
-        self.assertEqual(pairs[:4], list(zip(versions, versions[1:])))
-        self.assertEqual(len(pairs), 10)
-        self.assertIn(("v4.33.1", "v4.100.0"), pairs)
-        self.assertEqual(sorted(versions, key=eval_pairs.version_key), list(versions))
+        self.assertEqual(eval_pairs.upgrade_pairs(versions)[-1], ("v4.35.0", "v4.100.0"))
+        self.assertTrue(eval_pairs.is_consecutive_version_range(list(eval_pairs.VERSIONS[1:])))
+        self.assertFalse(eval_pairs.is_consecutive_version_range(["v4.33.1", "v4.34.1"]))
 
     def test_legacy_diagnostic_fixers_are_scoped_to_the_original_pair(self):
         index = {"a": "Mathlib.A"}

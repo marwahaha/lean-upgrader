@@ -1,9 +1,9 @@
 # Cross-version Lean migration evaluation
 
-The evaluator compares no edits with deterministic rules for every forward pair
-among Lean/Mathlib v4.33.1, v4.34.0, v4.34.1, and v4.35.0 (six pairs).
-Use `--versions` to select two or more releases in increasing order or add
-newer releases with workspaces and rules for every requested pair.
+The evaluator compares no edits with deterministic rules for three adjacent
+Lean/Mathlib upgrades: v4.33.1 → v4.34.0, v4.34.0 → v4.34.1, and
+v4.34.1 → v4.35.0. Use `--versions` to select a consecutive subset.
+To extend the sequence, add a supported release, its workspace, and its rules.
 Each rule set comes from a direct source/target diff, not chained rules.
 
 See the aggregate [report card](REPORT_CARD.md) ([CSV](REPORT_CARD.csv)).

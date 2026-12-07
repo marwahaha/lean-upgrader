@@ -3,8 +3,8 @@
 ## Proposed proof-migration contest
 
 **Task.** Given an accepted Formalpedia proof that independently compiles on
-Lean/Mathlib A, return a proof of the same theorem on B. Start with all six
-forward pairs in [Cross-version evaluation](EVAL_PAIRS.md); each pair uses
+Lean/Mathlib A, return a proof of the same theorem on B. Start with the three
+adjacent pairs in [Cross-version evaluation](EVAL_PAIRS.md); each pair uses
 a direct rules baseline. Freeze the
 Formalpedia revision, file hashes, dependency builds, Lean/Mathlib versions, and
 verifier before opening the contest. Begin with standalone problems so a broken
