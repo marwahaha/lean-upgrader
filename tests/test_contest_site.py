@@ -1,6 +1,7 @@
 import json
 import unittest
 from html.parser import HTMLParser
+from itertools import combinations
 from pathlib import Path
 
 
@@ -67,13 +68,26 @@ class ContestSiteTests(unittest.TestCase):
         self.assertIn("contest-rules", page.ids)
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
         upgrades = data["upgrades"]
-        self.assertEqual([upgrade["id"] for upgrade in upgrades], ["v4.33.1-v4.34.0"])
-        for upgrade in upgrades:
-            self.assertEqual(upgrade["id"], f"{upgrade['from']}-{upgrade['to']}")
-            self.assertTrue((SITE.parent / "rules" / upgrade["id"]).is_dir())
-            self.assertTrue(upgrade["rules"])
-            self.assertEqual(list(upgrade["tiers"]["entries"]), page.tier_headers)
+        versions = ("v4.33.1", "v4.34.0", "v4.34.1", "v4.35.0")
+        pairs = list(combinations(versions, 2))
+        self.assertEqual([(upgrade["from"], upgrade["to"]) for upgrade in upgrades], pairs)
+        ids = [upgrade["id"] for upgrade in upgrades]
+        self.assertEqual(len(set(ids)), 6)
+        for index, upgrade in enumerate(upgrades):
+            with self.subTest(upgrade=upgrade["id"]):
+                source, target = pairs[index]
+                self.assertEqual(upgrade["id"], f"{source}-{target}")
+                pin = f"Use Lean and Mathlib {source} on the source and {target} on the target."
+                self.assertIn(pin, upgrade["rules"])
+                self.assertEqual(list(upgrade["tiers"]["entries"]), page.tier_headers)
+                if index:
+                    self.assertEqual(upgrade["rules"], [pin])
+                    self.assertIsNone(upgrade["tiers"]["summary"])
+                    self.assertEqual(upgrade["tiers"]["entries"], {
+                        tier: {"files": None, "manifest": None} for tier in page.tier_headers
+                    })
         upgrade = upgrades[0]
+        self.assertTrue((SITE.parent / "rules" / upgrade["id"]).is_dir())
         summary = json.loads(TIER_SUMMARY.read_text(encoding="utf-8"))
         self.assertTrue(upgrade["tiers"]["summary"].endswith("/benchmarks/tiers/summary.json"))
         for name, tier in summary["tiers"].items():
@@ -87,7 +101,11 @@ class ContestSiteTests(unittest.TestCase):
 
     def test_unpublished_tier_scores_and_costs_are_not_populated(self):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
-        upgrade = data["upgrades"][0]
+        for index, upgrade in enumerate(data["upgrades"]):
+            with self.subTest(upgrade=upgrade["id"]):
+                self.assert_unpublished_results(upgrade, has_pack=(index == 0))
+
+    def assert_unpublished_results(self, upgrade, has_pack):
         self.assertEqual(upgrade["model"], {
             "name": "Goedel-Prover-V3",
             "url": "https://huggingface.co/PrincetonPLI/Goedel-Prover-V3",
@@ -100,7 +118,10 @@ class ContestSiteTests(unittest.TestCase):
         ])
         self.assertEqual([row["budget"] for row in rulesets], [None, None, "one-pass", "fixed-budget"])
         self.assertIsNone(rulesets[0]["version"])
-        self.assertRegex(rulesets[1]["version"], r"^[a-f0-9]{40}$")
+        if has_pack:
+            self.assertRegex(rulesets[1]["version"], r"^[a-f0-9]{40}$")
+        else:
+            self.assertIsNone(rulesets[1]["version"])
         for row in rulesets:
             with self.subTest(ruleset=row["name"]):
                 self.assertTrue(row["description"])
@@ -131,6 +152,8 @@ class ContestSiteTests(unittest.TestCase):
             {"shard": 2, "percent": 98.2},
             {"shard": 3, "percent": 98.8},
         ])
+        for upgrade in data["upgrades"][1:]:
+            self.assertEqual(upgrade["notes"]["corpusRuns"], [])
 
     def test_site_files_do_not_use_private_devin_links(self):
         for path in SITE.rglob("*"):

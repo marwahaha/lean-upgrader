@@ -56,17 +56,25 @@ function renderUpgrade({ id, rules, rulesets, tiers, notes, model }) {
   tierRows.replaceChildren(...rulesets.map(renderRuleset));
   for (const header of tierHeaders) {
     const { files, manifest } = tiers.entries[header.dataset.tier];
-    const count = files.toLocaleString("en-US");
-    if (manifest) {
+    if (files === null) {
+      header.textContent = "TBD";
+    } else if (manifest) {
+      const count = files.toLocaleString("en-US");
       const link = element("a", count);
       link.href = manifest;
       link.setAttribute("aria-label", `Dev manifest for the ${header.dataset.tier} tier (${count} files total)`);
       header.replaceChildren(link);
     } else {
-      header.textContent = `${count} files`;
+      header.textContent = `${files.toLocaleString("en-US")} files`;
     }
   }
-  tierSummary.href = tiers.summary;
+  if (tiers.summary) {
+    tierSummary.href = tiers.summary;
+    tierSummary.textContent = "pinned manifests";
+  } else {
+    tierSummary.removeAttribute("href");
+    tierSummary.textContent = "tier manifests";
+  }
   contestRules.replaceChildren(...rules.map(rule => element("li", rule)));
   const runs = notes.corpusRuns;
   corpusRuns.hidden = !runs.length;
