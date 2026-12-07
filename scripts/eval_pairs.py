@@ -243,13 +243,18 @@ REPORT_COLUMNS = ("Pair", "Tier", "Total", "Eligible", "Compiles unchanged", "Fi
                   "Timeout", "Infrastructure")
 
 
+def tier_label(tier):
+    name = {"1k": "Small", "10k": "Medium", "100k": "Large", "full": "Full"}.get(tier.removesuffix("-dev"))
+    return f"{name} ({tier})" if name else tier
+
+
 def report_row(pair, tier, summary):
     counts = Counter(summary["counts"])
     def grade(key):
         counts = summary["grades"][key]
         return f"{counts['passed']}/{counts['checked']}" if counts["checked"] else "Not graded"
 
-    return (" → ".join(pair), tier, summary["total"], summary["source_eligible"],
+    return (" → ".join(pair), tier_label(tier), summary["total"], summary["source_eligible"],
             counts["compiled_unchanged"], counts["fixed_by_rules"],
             grade("statement_preserved"), grade("axioms_ok"),
             counts["still_failing"], counts["source_timeout"] + counts["target_timeout"],

@@ -46,6 +46,7 @@ tr > :last-child { padding-right: 0; }
 #tier-table :is(th, td):not(:first-child) { text-align: center; }
 #tier-table thead th:first-child { min-width: 11rem; }
 #tier-table thead small { display: block; font-size: .75rem; font-weight: 400; }
+#tier-table thead small[data-tier] { white-space: normal; }
 #tier-table tbody td { font-variant-numeric: tabular-nums; }
 
 .table-wrap { overflow-x: auto; }

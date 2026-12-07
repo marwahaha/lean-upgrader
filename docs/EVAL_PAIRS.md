@@ -42,9 +42,11 @@ and **267,896** definitions in its default v4.33.1 tree, up from
 separate populations on older Lean versions.
 
 Use the [pinned adapter manifests](https://github.com/marwahaha/universal-lean-adapter/pull/5)
-with the export above. The 1k, 10k, 100k, and full (2,419,909)
-tier sizes count files across Definitions, Theorems, and Solutions, not theorem
-statements. Only the first three tiers' development lists are public; use
+with the export above. Small, Medium, Large, and Full keep the 1k, 10k, 100k,
+and full manifest IDs. These manifest sizes count files across Definitions,
+Theorems, and Solutions; the report card instead shows the public-dev statement
+workload and the size of its full import closure. Only the first three tiers'
+development lists are public; use
 the organizer's allotted private lists for hidden test or full-split scores.
 The checker counts only `Theorems/` entries; definitions and other modules
 required by those entries are compiled as dependencies, not scored.

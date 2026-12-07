@@ -23,10 +23,10 @@
           <thead>
             <tr>
               <th scope="col">Ruleset</th>
-              <th scope="col">1k<small data-tier="1k"></small></th>
-              <th scope="col">10k<small data-tier="10k"></small></th>
-              <th scope="col">100k<small data-tier="100k"></small></th>
-              <th scope="col">Full DB<small data-tier="full"></small></th>
+              <th scope="col">Small<small data-tier="1k"></small></th>
+              <th scope="col">Medium<small data-tier="10k"></small></th>
+              <th scope="col">Large<small data-tier="100k"></small></th>
+              <th scope="col">Full<small data-tier="full"></small></th>
               <th scope="col">Compute <small>GPU-hours</small></th>
               <th scope="col">Report</th>
               <th scope="col">LLM cost <small>tokens + $</small></th>
@@ -45,7 +45,7 @@
 
     <section class="methodology" aria-labelledby="methodology-heading">
       <h2 id="methodology-heading">Methodology</h2>
-      <p><strong>Tiers.</strong> 1k ⊂ 10k ⊂ 100k ⊂ full DB. The <a id="tier-summary">pinned manifests</a> take prefixes of <a href="https://github.com/marwahaha/universal-lean-adapter/blob/main/scripts/make_tiers.py">one seeded shuffle</a>. Tune on public dev; score by the percentage of hidden-test files that pass.</p>
+      <p><strong>Tiers.</strong> Small ⊂ Medium ⊂ Large ⊂ Full. Counts show public-dev theorem statements and their transitive build modules after source exclusions, not hidden-test sizes or passes. The <a id="tier-summary">pinned manifests</a> take prefixes of <a href="https://github.com/marwahaha/universal-lean-adapter/blob/main/scripts/make_tiers.py">one seeded shuffle</a>. Tune on public dev; score by the percentage of hidden-test files that pass.</p>
       <p><strong>Model runs.</strong> One pass tries one repair per unresolved file, with no retries. Fixed budget allows more candidates and rounds under a preset cap. Reports list total GPU-hours, tokens, and cost in US dollars.</p>
       <p id="upgrade-model" hidden><strong>Model.</strong> <a id="model-link"></a>. <span id="model-status"></span></p>
     </section>
