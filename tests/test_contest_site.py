@@ -148,6 +148,7 @@ class ContestSiteTests(unittest.TestCase):
                 self.assertEqual(list(upgrade["tiers"]["entries"]), [tier for tier, *_ in page.tier_options])
                 if index:
                     self.assertEqual(upgrade["rules"], [pin])
+                if source != versions[0]:
                     self.assertIsNone(upgrade["tiers"]["summary"])
                     self.assertEqual(upgrade["tiers"]["entries"], {
                         tier: {"files": None, "manifest": None} for tier, *_ in page.tier_options
@@ -174,6 +175,17 @@ class ContestSiteTests(unittest.TestCase):
                     self.assertIsNone(entry["manifest"])
                     self.assertEqual(set(entry["corpusCounts"]), {"definitions", "statements", "proofs"})
                     self.assertEqual(sum(entry["corpusCounts"].values()), tier["total"])
+
+    def test_upgrades_from_original_export_share_practice_manifests(self):
+        upgrades = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))["upgrades"]
+        original = upgrades[0]["tiers"]
+        for upgrade in upgrades[1:]:
+            if upgrade["from"] == "v4.33.1":
+                with self.subTest(upgrade=upgrade["id"]):
+                    self.assertEqual(upgrade["tiers"]["summary"], original["summary"])
+                    for tier in ("1k", "10k", "100k"):
+                        self.assertEqual(upgrade["tiers"]["entries"][tier], original["entries"][tier])
+                    self.assertEqual(upgrade["tiers"]["entries"]["full"], {"files": None, "manifest": None})
 
     def test_unpublished_tier_scores_and_costs_are_not_populated(self):
         data = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))
