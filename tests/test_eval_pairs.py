@@ -12,10 +12,36 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import check_statements
 import decl_imports
 import eval_pairs
+import publish_eval_progress
 import run_report_card
 
 
 class EvalPairsTests(unittest.TestCase):
+    def test_progress_relay_uses_current_stage_and_counts_terminal_modules(self):
+        log = (
+            "1k-dev-statements-v4.33.1: 99 roots, 14963 modules including dependencies\n"
+            "[61s] 50/14963 {'ok': 48, 'error': 2, 'blocked': 9} files=7000\n"
+            "1k-dev-rules-v4.33.1-v4.34.0: 2 roots, 170 modules including dependencies\n"
+            "[61s] 6/170 {'cached': 3, 'ok': 3, 'blocked': 9} files=7000\n"
+        )
+        self.assertEqual(publish_eval_progress.from_log(log), {
+            "tier": "1k-dev", "version": "v4.34.0", "stage": "Rules v4.33.1 → v4.34.0",
+            "done": 15, "total": 170,
+        })
+
+    def test_driver_updates_progress_without_changing_scores(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "leaderboard.json"
+            path.write_text('{"upgrades": [{"id":"example"}]}')
+            run_report_card.write_progress(path, "1k-dev", "v4.33.1", "Statements", 12, 50)
+            data = json.loads(path.read_text())
+            self.assertEqual(data["upgrades"], [{"id": "example"}])
+            self.assertEqual(data["progress"] | {"updated_at": ""}, {
+                "tier": "1k-dev", "version": "v4.33.1", "stage": "Statements",
+                "done": 12, "total": 50, "updated_at": "",
+            })
+            self.assertTrue(data["progress"]["updated_at"].endswith("+00:00"))
+
     def test_driver_projects_proof_paths_and_counts_resumed_oleans(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

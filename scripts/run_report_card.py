@@ -4,6 +4,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import csv
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -82,7 +83,16 @@ def read_build(log, modules):
     return {m: rows.get(m, {"module": m, "status": "not_reported"}) for m in modules}
 
 
-def build(args, key, version, modules, output, rules=None):
+def write_progress(path, tier, version, stage, done, total):
+    data = json.loads(path.read_text()) if path.is_file() else {}
+    data["progress"] = {"tier": tier, "version": version, "stage": stage, "done": done,
+                        "total": total, "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    partial = path.with_suffix(".json.partial")
+    partial.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    partial.replace(path)
+
+
+def build(args, tier, stage, key, version, modules, output, rules=None):
     dest = args.out / key
     dest.mkdir(parents=True, exist_ok=True)
     result = dest / "result.json"
@@ -112,7 +122,23 @@ def build(args, key, version, modules, output, rules=None):
     if modules:
         if shutil.disk_usage(args.out).free < args.min_free_gib * 1024**3:
             raise RuntimeError(f"less than {args.min_free_gib} GiB free before build")
-        subprocess.run(cmd, env=env, check=True)
+        if args.leaderboard_data:
+            write_progress(args.leaderboard_data, tier, version, stage, 0, count)
+            with subprocess.Popen(cmd, env=env) as proc:
+                while True:
+                    try:
+                        code = proc.wait(timeout=60)
+                        if code:
+                            raise subprocess.CalledProcessError(code, cmd)
+                        break
+                    except subprocess.TimeoutExpired:
+                        if log.is_file():
+                            with log.open() as stream:
+                                done = sum(line.endswith("\n") for line in stream)
+                            write_progress(args.leaderboard_data, tier, version, stage, min(done, count), count)
+            write_progress(args.leaderboard_data, tier, version, stage, count, count)
+        else:
+            subprocess.run(cmd, env=env, check=True)
         rows = read_build(log, modules)
     else:
         rows = {}
@@ -144,6 +170,8 @@ def main():
     parser.add_argument("--src", type=Path, required=True)
     parser.add_argument("--env-root", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--leaderboard-data", type=Path,
+                        help="leaderboard JSON to update with aggregate dependency build progress")
     parser.add_argument("--tier", action="append", nargs=2, required=True, metavar=("NAME", "FILE"))
     parser.add_argument("--raw-root", help="optional pinned HTTPS URL for corpus files missing locally")
     parser.add_argument("--reuse-unchanged", type=Path, help="prior unchanged-build output parent, indexed by version")
@@ -184,7 +212,7 @@ def main():
         active.append((name, manifest))
         seconds = 0
         for version in VERSIONS:
-            result = build(args, f"{name}-statements-{version}", version, modules, cache / version)
+            result = build(args, name, "Statements", f"{name}-statements-{version}", version, modules, cache / version)
             summary = statement_summary(result["rows"].values())
             seconds += result["seconds"]
             rows.append((version, name, len(modules), summary["compiled"], "", "", "", "", "",
@@ -200,7 +228,7 @@ def main():
         modules = proof_manifest(manifest)
         no_op = {}
         for version in VERSIONS:
-            result = build(args, f"{name}-proofs-{version}", version, modules, cache / version)
+            result = build(args, name, "Proofs unchanged", f"{name}-proofs-{version}", version, modules, cache / version)
             no_op[version] = result["rows"]
             counts = statement_summary(result["rows"].values())
             rows.append((version, name, "", "", len(modules), counts["compiled"], "", "", "",
@@ -210,7 +238,7 @@ def main():
             eligible = [m for m in modules if no_op[old][m]["status"] == "ok"]
             failures = [m for m in eligible if no_op[new][m]["status"] != "ok"]
             pair = f"{old}-{new}"
-            result = build(args, f"{name}-rules-{pair}", new, failures,
+            result = build(args, name, f"Rules {old} → {new}", f"{name}-rules-{pair}", new, failures,
                            args.out / "rules-build" / pair, REPO / "rules" / pair)
             statuses = [row["status"] for row in result["rows"].values()]
             fixed = sum(s == "ok" or s.startswith("fixed_by_") for s in statuses)
