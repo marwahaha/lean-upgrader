@@ -12,9 +12,14 @@ class SiteLinks(HTMLParser):
         super().__init__()
         self.ids = set()
         self.targets = []
+        self.column_headers = []
+        self.in_column_header = False
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "th" and attrs.get("scope") == "col":
+            self.in_column_header = True
+            self.column_headers.append("")
         if "id" in attrs:
             self.ids.add(attrs["id"])
         if tag in {"a", "link", "script"}:
@@ -22,8 +27,21 @@ class SiteLinks(HTMLParser):
             if target and "://" not in target:
                 self.targets.append(target)
 
+    def handle_data(self, data):
+        if self.in_column_header:
+            self.column_headers[-1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "th":
+            self.in_column_header = False
+
 
 class ContestSiteTests(unittest.TestCase):
+    def test_leaderboard_uses_three_compact_columns(self):
+        page = SiteLinks()
+        page.feed((SITE / "index.html").read_text(encoding="utf-8"))
+        self.assertEqual([label.strip() for label in page.column_headers], ["Method", "Score", "Source"])
+
     def test_local_navigation_and_assets(self):
         links = SiteLinks()
         links.feed((SITE / "index.html").read_text(encoding="utf-8"))
