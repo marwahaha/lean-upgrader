@@ -11,56 +11,28 @@
 <body>
   <header>
     <h1>universal-lean-adapter</h1>
-    <p class="muted">How much of <a href="https://prove2.me/formalpedia">Formalpedia</a> can you upgrade to a newer version of Lean and Mathlib?</p>
+    <p class="muted">How much of <a href="https://prove2.me/formalpedia">Formalpedia</a> can you upgrade from Lean <code>v4.33.1</code> to <code>v4.34.0</code>?</p>
   </header>
 
   <main>
-    <section aria-labelledby="leaderboard">
-      <h2 id="leaderboard">Leaderboard</h2>
-      <p id="version-pair" class="version-pair"><code>v4.33.1</code> → <code>v4.34.0</code></p>
-      <noscript><p>Enable JavaScript to see the leaderboard, or <a href="leaderboard.json">open the results data</a>.</p></noscript>
-      <p id="leaderboard-status" role="status"></p>
-      <div id="leaderboard-results" class="table-wrap" role="region" aria-labelledby="leaderboard" tabindex="0" hidden>
-        <table aria-labelledby="leaderboard" aria-describedby="version-pair">
-          <thead>
-            <tr>
-              <th scope="col">Method</th>
-              <th scope="col">Split</th>
-              <th scope="col" class="numeric">Score</th>
-              <th scope="col" class="numeric">Passed / total</th>
-              <th scope="col">Source</th>
-            </tr>
-          </thead>
-          <tbody></tbody>
-        </table>
-      </div>
-      <p class="note">Reference runs use different samples and are not official hidden-test scores. A dash means no value was published.</p>
-    </section>
+    <noscript><p><a href="leaderboard.json">Open results data</a> or enable JavaScript.</p></noscript>
+    <p id="leaderboard-status" role="status"></p>
+    <table id="leaderboard-results" aria-label="Leaderboard" hidden>
+      <thead>
+        <tr>
+          <th scope="col">Method</th>
+          <th scope="col" class="numeric">Score</th>
+          <th scope="col">Source</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
 
-    <section aria-labelledby="rules">
-      <h2 id="rules">Rules</h2>
-      <ul>
-        <li>Compile each task and its dependencies on the target Lean and Mathlib versions.</li>
-        <li>Keep statements unchanged. Don’t add <code>sorry</code>, <code>admit</code>, axioms, or other proof-checking shortcuts.</li>
-      </ul>
-      <p>Your score is the fraction of tasks that pass. Tasks that pass unchanged count; failed and blocked tasks do not.</p>
-    </section>
-
-    <section aria-labelledby="splits">
-      <h2 id="splits">Splits</h2>
-      <p>Each version pair has its own tasks from a Formalpedia snapshot. Use the <strong>public dev</strong> split to build and compare adapters. Official scores use a separate <strong>hidden test</strong> split.</p>
-    </section>
-
-    <section aria-labelledby="submit">
-      <h2 id="submit">Submit</h2>
-      <p><a href="https://github.com/marwahaha/universal-lean-adapter/issues/new?title=Contest%20submission%3A%20">Open a GitHub issue</a> with your adapter link, version pair, commands and dependencies, and public-dev results if available. Submissions aren’t scored automatically.</p>
-    </section>
+    <div class="details">
+      <p>Keep statements unchanged; no new <code>sorry</code> or axioms. Score = % of tasks that compile on the target.</p>
+      <p>Public dev for tuning; hidden test for ranking. Reference runs aren’t ranked.</p>
+      <p><a href="https://github.com/marwahaha/universal-lean-adapter/issues/new?title=Contest%20submission%3A%20">Submit</a> your adapter link and run instructions.</p>
+    </div>
   </main>
-
-  <footer>
-    <a href="https://github.com/marwahaha/universal-lean-adapter#quick-start">Reference upgrader</a>
-    <a href="https://github.com/prove2me/formalpedia">Corpus</a>
-    <a href="leaderboard.json">Results JSON</a>
-  </footer>
 </body>
 </html>

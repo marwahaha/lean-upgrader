@@ -13,10 +13,11 @@ function percentage(value) {
   return value === null ? "TBD" : `${value}%`;
 }
 
-function renderRow(entry, split, percent, count = "—", source = "—") {
+function renderRow(entry, percent, detail, source = "—") {
   const row = element("tr");
   const name = element("th", entry);
   name.scope = "row";
+  if (detail) name.append(" ", element("small", detail, "muted row-detail"));
   const provenance = element("td");
   if (source.startsWith("https://")) {
     const link = element("a", "Report");
@@ -28,9 +29,7 @@ function renderRow(entry, split, percent, count = "—", source = "—") {
   }
   row.append(
     name,
-    element("td", split),
     element("td", percentage(percent), "numeric score"),
-    element("td", count, "numeric"),
     provenance,
   );
   return row;
@@ -39,13 +38,11 @@ function renderRow(entry, split, percent, count = "—", source = "—") {
 function renderEntry({ entry, hiddenTestPercent, reference }) {
   const entries = [];
   if (hiddenTestPercent !== null || !reference) {
-    entries.push(renderRow(entry, "Hidden test", hiddenTestPercent));
+    entries.push(renderRow(entry, hiddenTestPercent, "hidden test"));
   }
   if (reference) {
-    const counts = reference.scope.match(/^(\d+)\s*\/\s*(\d+)\s+(.+)$/);
-    const split = counts ? counts[3] : reference.scope;
-    const count = counts ? `${counts[1]} / ${counts[2]}` : "—";
-    entries.push(renderRow(entry, split, reference.percent, count, reference.source));
+    const counts = reference.scope.match(/^(\d+\s*\/\s*\d+)\b/);
+    entries.push(renderRow(entry, reference.percent, counts?.[1], reference.source));
   }
   return entries;
 }
