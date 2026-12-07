@@ -44,12 +44,15 @@ separate populations on older Lean versions.
 Use the [pinned adapter manifests](https://github.com/marwahaha/universal-lean-adapter/pull/5)
 with the export above. Small, Medium, Large, and Full keep the 1k, 10k, 100k,
 and full manifest IDs. These manifest sizes count files across Definitions,
-Theorems, and Solutions; the report card instead shows the public-dev statement
-workload and the size of its full import closure. Only the first three tiers'
-development lists are public; use
+Theorems, and Solutions; the report card shows public-dev counts for each
+file kind. Only the first three tiers' development lists are public; use
 the organizer's allotted private lists for hidden test or full-split scores.
-The checker counts only `Theorems/` entries; definitions and other modules
-required by those entries are compiled as dependencies, not scored.
+The statement checker scores `Theorems/` entries. The report-card driver also
+scores sampled `Definitions/` as primary type checks, and `Solutions/` as
+secondary proof checks. All three stages reuse the same version-specific
+dependency build directory. The Markdown report links to the type failure
+JSONL for each version and to regressions between adjacent versions; blocked
+modules include the diagnostic of the blocking dependency when available.
 
 ```sh
 for tier in 1k 10k 100k; do

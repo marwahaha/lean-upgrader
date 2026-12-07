@@ -1,3 +1,4 @@
+import csv
 import io
 import json
 import os
@@ -111,12 +112,55 @@ class EvalPairsTests(unittest.TestCase):
             })
             self.assertTrue(data["progress"]["updated_at"].endswith("+00:00"))
 
+    def test_progress_relay_publishes_cached_counts_without_a_stage_snapshot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            board = root / "site" / "leaderboard.json"
+            board.parent.mkdir()
+            board.write_text('{\n  "progress": {"tier": "old", "updated_at": "old"},\n  "upgrades": []\n}\n')
+            feed = root / "feed.json"
+            run_report_card.publish_compile_counts(feed, "1k-dev", "v4.33.1",
+                                                   definitions={"passed": 31, "total": 31})
+            progress = json.loads(feed.read_text())["progress"]
+            with patch.object(publish_eval_progress.subprocess, "check_output",
+                              side_effect=["devin/data", "", "", "", ""]) as git:
+                publish_eval_progress.publish(root, "devin/data", progress)
+            self.assertEqual(json.loads(board.read_text()), {"upgrades": [], "progress": progress})
+            self.assertEqual(git.call_args.args[0][-3:], ["push", "origin", "HEAD:refs/heads/devin/data"])
+
+    def test_progress_relay_preserves_published_results_on_log_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            board = root / "site" / "leaderboard.json"
+            board.parent.mkdir()
+            log = "1k-dev-statements-v4.33.1: 99 roots, 14963 modules including dependencies\n"
+            fallback = publish_eval_progress.from_log(log)
+            results = {"corpus_commit": "pinned", "compile_counts": {
+                "1k-dev": {"v4.33.1": {"definitions": {"passed": 31, "total": 31}}},
+            }}
+            previous = fallback | results | {"updated_at": "2026-12-07T00:00:00+00:00"}
+            original = '{\n  "progress": ' + json.dumps(previous) + ',\n  "upgrades": []\n}\n'
+            board.write_text(original)
+            with patch.object(publish_eval_progress.subprocess, "check_output",
+                              side_effect=["devin/data", ""]) as git:
+                publish_eval_progress.publish(root, "devin/data", fallback)
+            self.assertEqual(git.call_count, 2)
+            self.assertEqual(board.read_text(), original)
+
+            advanced = publish_eval_progress.from_log(log + "[61s] 1/14963 {'ok': 1} files=7000\n")
+            with patch.object(publish_eval_progress.subprocess, "check_output",
+                              side_effect=["devin/data", "", "", "", ""]):
+                publish_eval_progress.publish(root, "devin/data", advanced)
+            updated = json.loads(board.read_text())["progress"]
+            del updated["updated_at"]
+            self.assertEqual(updated, advanced | results)
+
     def test_driver_projects_proof_paths_and_counts_resumed_oleans(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             manifest = root / "1k-dev.txt"
             manifest.write_text("Theorems/hex_a/T.lean\nSolutions/hex_a/S.lean\nSolutions/hex_a/Q.lean\n")
-            modules = run_report_card.proof_manifest(manifest)
+            modules = run_report_card.manifest_modules(manifest, "Solutions")
             self.assertEqual(modules, ["Solutions.hex_a.S", "Solutions.hex_a.Q"])
             log = root / "build.jsonl"
             log.write_text('{"module":"Definitions.D","status":"ok"}\n'
@@ -146,11 +190,52 @@ class EvalPairsTests(unittest.TestCase):
                 self.assertIn(f"| {label} |", (out / "report-card.md").read_text())
                 self.assertIn(f",{label},", (out / "report-card.csv").read_text())
 
-    def test_driver_displays_statement_workload_not_manifest_size(self):
-        result = {"modules": ["Theorems.T"], "dependency_modules": 1234}
-        self.assertEqual(run_report_card.statement_workload_label("10k-dev", result),
-                         "Medium (10k-dev) (1 statement · 1,234 modules)")
-        self.assertEqual(run_report_card.statement_workload_label("full", {"modules": []}), "Full (full)")
+    def test_driver_displays_each_sampled_file_kind_not_manifest_size(self):
+        self.assertEqual(run_report_card.workload_label("10k-dev", 944, 234, 822),
+                         "Medium (10k-dev) (944 stmts · 234 defs · 822 proofs)")
+
+    def test_driver_scores_types_and_links_adjacent_regressions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "dev.txt"
+            manifest.write_text("Theorems/T.lean\nDefinitions/D.lean\nSolutions/P.lean\n")
+            out, feed = root / "out", root / "progress.json"
+            src, dst = eval_pairs.VERSIONS[:2]
+
+            def build(args, tier, stage, key, version, modules, output, rules=None):
+                directory = out / key
+                directory.mkdir()
+                entries = []
+                if version == dst and stage == "Definitions":
+                    entries = [{"module": "Definitions.Dependency", "status": "error",
+                                "errors": ["12:1: unknown identifier\nFollow-up"]}]
+                rows = {name: {"module": name, "status": "blocked", "by": "Definitions.Dependency"}
+                        if entries else {"module": name, "status": "ok"} for name in modules}
+                (directory / "build.jsonl").write_text(
+                    "".join(json.dumps(row) + "\n" for row in [*entries, *rows.values()]))
+                if not rules:
+                    self.assertEqual(output, out / "unchanged" / version)
+                return {"modules": modules, "rows": rows, "seconds": 1}
+
+            argv = ["driver", "--src", tmp, "--env-root", tmp, "--out", str(out),
+                    "--tier", "1k-dev", str(manifest), "--leaderboard-data", str(feed)]
+            with patch.object(sys, "argv", argv), patch.object(run_report_card, "build", side_effect=build):
+                run_report_card.main()
+            card = (out / "report-card.csv").read_text().splitlines()
+            rows = list(csv.DictReader(card))
+            self.assertEqual([(r["Definitions"], r["Definition compiles"]) for r in rows[:2]],
+                             [("1", "1"), ("1", "0")])
+            self.assertTrue(all(None not in row and None not in row.values() for row in rows))
+            rel = f"type-breakage/1k-dev/{src}-{dst}.jsonl"
+            self.assertIn(f"]({rel})", (out / "report-card.md").read_text())
+            diagnostic = json.loads((out / rel).read_text())
+            self.assertEqual(diagnostic, {"module": "Definitions.D", "kind": "definition", "status": "blocked",
+                                          "diagnostic_module": "Definitions.Dependency", "diagnostic_status": "error",
+                                          "first_diagnostic": "12:1: unknown identifier"})
+            self.assertEqual(json.loads((out / f"type-breakage/1k-dev/{dst}.jsonl").read_text()), diagnostic)
+            counts = json.loads(feed.read_text())["progress"]["compile_counts"]["1k-dev"]
+            self.assertEqual(counts[dst]["definitions"], {"passed": 0, "total": 1})
+            self.assertEqual(counts[dst]["proofs"], {"passed": 1, "total": 1})
 
     def test_driver_creates_rules_output_before_starting_dag_build(self):
         with tempfile.TemporaryDirectory() as tmp:

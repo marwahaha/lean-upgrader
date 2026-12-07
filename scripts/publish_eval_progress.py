@@ -12,10 +12,11 @@ import subprocess
 import time
 
 
-STAGE = re.compile(r"([\w-]+)-(statements|proofs|rules)-(v[\d.]+)(?:-(v[\d.]+))?: "
+STAGE = re.compile(r"([\w-]+)-(statements|definitions|proofs|rules)-(v[\d.]+)(?:-(v[\d.]+))?: "
                    r"\d+ roots, (\d+) modules including dependencies")
 TICK = re.compile(r"\[\d+s\] \d+/\d+ ({.*}) files=\d+")
 FIELDS = ("tier", "version", "stage", "done", "total")
+RESULT_FIELDS = ("corpus_commit", "compile_counts")
 
 
 def from_log(log):
@@ -23,7 +24,7 @@ def from_log(log):
     for line in log.splitlines():
         if match := STAGE.fullmatch(line):
             tier, stage, version, target, total = match.groups()
-            label = {"statements": "Statements", "proofs": "Proofs unchanged",
+            label = {"statements": "Statements", "definitions": "Definitions", "proofs": "Proofs unchanged",
                      "rules": f"Rules {version} → {target}"}[stage]
             snapshot = dict(tier=tier, version=target or version, stage=label, done=0, total=int(total))
         elif snapshot and (match := TICK.fullmatch(line)):
@@ -47,6 +48,10 @@ def snapshot(host, remote):
 
 
 def publish(site, branch, progress):
+    has_stage = all(key in progress for key in FIELDS)
+    if not has_stage and "compile_counts" not in progress:
+        return
+
     def git(*args):
         return subprocess.check_output(["git", "-C", str(site), *args], text=True).strip()
 
@@ -55,17 +60,26 @@ def publish(site, branch, progress):
     path = site / "site" / "leaderboard.json"
     source = path.read_text(encoding="utf-8")
     previous = json.loads(source).get("progress", {})
-    if all(previous.get(key) == progress[key] for key in FIELDS):
+    previous_results = {key: previous[key] for key in RESULT_FIELDS if key in previous}
+    if "corpus_commit" in progress and progress["corpus_commit"] != previous.get("corpus_commit"):
+        previous_results.pop("compile_counts", None)
+    value = previous_results | {key: progress[key] for key in RESULT_FIELDS if key in progress}
+    if has_stage:
+        value.update({key: progress[key] for key in FIELDS})
+    if {key: item for key, item in previous.items() if key != "updated_at"} == value:
         return
-    value = {key: progress[key] for key in FIELDS}
-    value["updated_at"] = progress.get("updated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if has_stage:
+        value["updated_at"] = progress.get("updated_at") or datetime.now(timezone.utc).isoformat(timespec="seconds")
+        summary = f"{value['tier']} · {value['version']} · {value['stage']}: {value['done']}/{value['total']}"
+    else:
+        summary = "public dev compile counts"
     line = "  \"progress\": " + json.dumps(value, ensure_ascii=False) + ",\n"
     source = re.sub(r'^  "progress": .*\n', "", source, count=1, flags=re.M)
     path.write_text(source.replace("{\n", "{\n" + line, 1), encoding="utf-8")
     git("add", "--", "site/leaderboard.json")
-    git("commit", "-m", f"Update {value['tier']} {value['version']} evaluation progress")
+    git("commit", "-m", f"Update evaluation data: {summary}")
     git("push", "origin", f"HEAD:refs/heads/{branch}")
-    print(f"{value['tier']} {value['version']} {value['stage']}: {value['done']}/{value['total']}", flush=True)
+    print(summary, flush=True)
 
 
 def main():

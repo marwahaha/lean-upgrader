@@ -16,9 +16,12 @@ counts including dependencies, not contest scores. `updated_at` is the UTC
 snapshot time. `progressSource` may point to a public leaderboard JSON feed
 whose `progress` entry updates independently of the site deployment.
 
-Small, Medium, and Large keep the existing 1k, 10k, and 100k manifest IDs.
-For a measured public dev manifest, add `statementWorkload` with its retained
-statement count and transitive module count. These are workload sizes, not scores.
+Small, Medium, and Large keep the 1k, 10k, and 100k manifest IDs.
+For a public dev manifest, `sample` counts theorem statements, definitions and
+proofs, and `statementModules` counts the original theorem import closure.
+These are workloads, not scores. The progress feed may carry `compile_counts`
+keyed by tier ID, Lean version, and file kind, with `passed` and `total` for
+completed checks. The site shows these separately from hidden-test scores.
 
 In `leaderboard.json`, list forward upgrades between contest versions, default pair first. Give each an `id` of `<from>-<to>` (used by `?upgrade=<id>`), both version tags, the pair's contest rules, and its `model` (name, public URL, and status, or `null`). Run [make_tiers.py](../scripts/make_tiers.py) for the pair's pinned source corpus and environment as described in [benchmark manifests](../docs/BENCHMARK.md); set `tiers.summary` and each tier's file count and public dev manifest link. Use `null` for unpublished or private values. Put any unranked shard results in `notes.corpusRuns` (use an empty list if none).
 

@@ -5,6 +5,8 @@ const tierDetails = results.querySelectorAll("#tier-details [data-tier]");
 const tierSummary = document.querySelector("#tier-summary");
 const corpusRuns = results.querySelector("#corpus-runs");
 const evalProgress = results.querySelector("#eval-progress");
+const publicDevResults = results.querySelector("#public-dev-results");
+const publicDevRows = publicDevResults.querySelector("tbody");
 const contestRules = document.querySelector("#contest-rules");
 const upgradeModel = document.querySelector("#upgrade-model");
 const modelLink = upgradeModel.querySelector("#model-link");
@@ -25,13 +27,32 @@ function percentage(value) {
 const tierLabels = { "1k": "Small", "10k": "Medium", "100k": "Large", full: "Full" };
 const count = value => value.toLocaleString("en-US");
 
+function renderCompileCounts(compileCounts) {
+  if (!compileCounts) return;
+  const rows = Object.entries(compileCounts).flatMap(([tier, versions]) =>
+    Object.entries(versions).map(([version, scores]) => {
+      const row = element("tr");
+      const tierName = tierLabels[tier.replace(/-dev$/, "")] ?? tier;
+      row.append(element("td", tierName), element("td", version));
+      for (const kind of ["statements", "definitions", "proofs"]) {
+        const score = scores[kind];
+        row.append(element("td", score ? `${count(score.passed)}/${count(score.total)}` : "—"));
+      }
+      return row;
+    }));
+  publicDevRows.replaceChildren(...rows);
+  publicDevResults.hidden = !rows.length;
+}
+
 function renderProgress(progress) {
   if (!progress) return;
+  renderCompileCounts(progress.compile_counts);
+  evalProgress.hidden = !progress.tier;
+  if (evalProgress.hidden) return;
   const { tier, version, stage, done, total, updated_at } = progress;
   const tierName = tierLabels[tier.replace(/-dev$/, "")] ?? tier;
   const updated = new Date(updated_at).toISOString().slice(0, 16).replace("T", " ");
   evalProgress.textContent = `${tierName} · ${version} · ${stage}: ${count(done)}/${count(total)} modules processed · Updated ${updated} UTC`;
-  evalProgress.hidden = false;
 }
 
 async function refreshProgress(source) {
@@ -85,15 +106,15 @@ function renderUpgrade({ id, rules, rulesets, tiers, notes, model }) {
   for (const detail of tierDetails) {
     const tier = detail.dataset.tier;
     const name = tierLabels[tier];
-    const { files, manifest, statementWorkload } = tiers.entries[tier];
-    const shortCount = statementWorkload
-      ? `${count(statementWorkload.statements)} stmts`
+    const { files, manifest, sample, statementModules } = tiers.entries[tier];
+    const shortCount = sample
+      ? `${count(sample.statements)} stmts / ${count(sample.definitions)} defs / ${count(sample.proofs)} proofs`
       : files === null ? "TBD" : `${count(files)} files`;
     if (manifest) {
       const link = element("a", `${name} ${shortCount}`);
       link.href = manifest;
-      const workload = statementWorkload
-        ? `${count(statementWorkload.statements)} statements · ${count(statementWorkload.modules)} modules`
+      const workload = sample
+        ? `${count(sample.statements)} statements · ${count(sample.definitions)} definitions · ${count(sample.proofs)} proofs · ${count(statementModules)} theorem-closure modules in the original export`
         : shortCount;
       link.title = workload;
       link.setAttribute("aria-label", `${name} public dev manifest: ${workload}`);
