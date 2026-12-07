@@ -67,6 +67,24 @@ class EvalPairsTests(unittest.TestCase):
                           (out / "report-card.md").read_text())
             self.assertIn(",1k,2,1,1,0,Not graded,0/1,0,1,0", (out / "report-card.csv").read_text())
 
+    def test_driver_creates_rules_output_before_starting_dag_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            output = root / "rules-build" / "pair"
+            args = SimpleNamespace(out=root, src=root, env_root=root, raw_root=None, min_free_gib=0,
+                                   jobs=1, timeout=1, fd_budget=1, read_only_workspaces=False,
+                                   leaderboard_data=None)
+
+            def compile_stage(cmd, **kwargs):
+                self.assertTrue(output.is_dir())
+                Path(cmd[cmd.index("--log") + 1]).write_text('{"module":"Solutions.X","status":"error"}\n')
+
+            (root / "Solutions").mkdir()
+            (root / "Solutions" / "X.lean").touch()
+            with patch.object(run_report_card.subprocess, "run", side_effect=compile_stage):
+                run_report_card.build(args, "1k", "Rules", "stage", "v4.34.0", ["Solutions.X"],
+                                      output, root / "rules")
+
     def test_fills_every_forward_pair_and_runs_adjacent_pairs_first(self):
         versions = (*eval_pairs.VERSIONS, "v4.100.0")
         pairs = eval_pairs.upgrade_pairs(versions)

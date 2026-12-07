@@ -122,6 +122,8 @@ def build(args, tier, stage, key, version, modules, output, rules=None):
     if modules:
         if shutil.disk_usage(args.out).free < args.min_free_gib * 1024**3:
             raise RuntimeError(f"less than {args.min_free_gib} GiB free before build")
+        if rules:
+            output.mkdir(parents=True, exist_ok=True)
         if args.leaderboard_data:
             write_progress(args.leaderboard_data, tier, version, stage, 0, count)
             with subprocess.Popen(cmd, env=env) as proc:
