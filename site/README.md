@@ -24,8 +24,9 @@ Full uses `corpusCounts` from the pinned corpus tree, not its private practice
 list. These are workloads, not scores. The progress feed may carry
 `compile_counts` keyed by practice tier ID (e.g. `1k-dev`), target Lean
 version, and file kind, with `passed` and `total` for completed checks. The
-site shows those results in a separate practice row only for upgrades from
-`v4.33.1`, the source of these files.
+site marks those results as practice in the Do nothing row only for upgrades
+from `v4.33.1`, the source of these files, and only where there is no official
+score.
 
 In `leaderboard.json`, list forward upgrades between contest versions, default pair first. Give each an `id` of `<from>-<to>` (used by `?upgrade=<id>`), both version tags, the pair's contest rules, and its `model` (name, public URL, and status, or `null`). Run [make_tiers.py](../scripts/make_tiers.py) for the pair's pinned source corpus and environment as described in [benchmark manifests](../docs/BENCHMARK.md); set `tiers.summary` and each tier's file count and public dev manifest link. Use `null` for unpublished or private values. Put any unranked shard results in `notes.corpusRuns` (use an empty list if none).
 

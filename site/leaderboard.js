@@ -6,8 +6,6 @@ const tierRows = results.querySelector("#tier-table tbody");
 const categoryHeaders = results.querySelectorAll("[data-category]");
 const tierLabel = results.querySelector("#tier-label");
 const tierManifest = results.querySelector("#tier-manifest");
-const tierSummary = document.querySelector("#tier-summary");
-const corpusRuns = results.querySelector("#corpus-runs");
 const evalProgress = document.querySelector("#eval-progress");
 const contestRules = document.querySelector("#contest-rules");
 const upgradeModel = document.querySelector("#upgrade-model");
@@ -31,24 +29,25 @@ const count = value => value.toLocaleString("en-US");
 const practiceSource = "v4.33.1";
 let compileCounts = {};
 
-function renderPracticeRow(scores) {
-  const row = element("tr");
-  const label = element("th", "Practice files · no edits");
-  label.scope = "row";
-  row.append(label);
-  for (const header of categoryHeaders) {
-    const score = scores[header.dataset.category];
-    const cell = element("td", "TBD", "muted");
-    if (score?.total > 0) {
-      const { passed, total } = score;
-      cell.className = "";
-      cell.textContent = percentage(Math.round(1000 * passed / total) / 10);
-      cell.append(element("small", `${count(passed)}/${count(total)}`, "muted"));
-    }
-    row.append(cell);
+function resultCell(label, value, muted, fileCount) {
+  const cell = element("td", undefined, muted ? "muted" : undefined);
+  cell.setAttribute("role", "cell");
+  const mobileLabel = element("span", label, "mobile-cell-label");
+  mobileLabel.setAttribute("aria-hidden", "true");
+  if (fileCount !== undefined) mobileLabel.append(element("small", `${fileCount} files`));
+  cell.append(mobileLabel);
+  if (value !== undefined) cell.append(value);
+  return cell;
+}
+
+function scoreCell(label, fileCount, score, practice) {
+  if (score === null && practice?.total > 0) {
+    const { passed, total } = practice;
+    const cell = resultCell(label, percentage(Math.round(1000 * passed / total) / 10), false, fileCount);
+    cell.append(element("small", `${count(passed)}/${count(total)} · practice`, "practice-score"));
+    return cell;
   }
-  row.append(...Array.from({ length: 3 }, () => element("td", "—", "muted")));
-  return row;
+  return resultCell(label, percentage(score), score === null, fileCount);
 }
 
 function renderProgress(progress) {
@@ -59,8 +58,9 @@ function renderProgress(progress) {
   if (evalProgress.hidden) return;
   const tierName = tierLabels[tier.replace(/-dev$/, "")] ?? tier;
   const updated = new Date(updated_at).toISOString().slice(0, 16).replace("T", " ");
-  const progressAmount = total > 0 ? `${Math.round(100 * done / total)}% of modules processed` : "waiting for build";
-  evalProgress.textContent = `Benchmark build: ${progressAmount} (${tierName}, Lean ${version}, ${stage}) · Updated ${updated} UTC`;
+  const progressAmount = total > 0 ? `${Math.round(100 * done / total)}% complete` : "waiting to start";
+  const check = stage.includes(version) ? stage : `${stage} on Lean ${version}`;
+  evalProgress.textContent = `Practice check: ${progressAmount} · ${tierName}, ${check} · Updated ${updated} UTC`;
 }
 
 async function refreshProgress(source, renderSelection) {
@@ -75,9 +75,11 @@ async function refreshProgress(source, renderSelection) {
   }
 }
 
-function renderRuleset({ name, description, uses_model, results: { scores, compute, report, llmCost } }, tier) {
+function renderRuleset({ name, description, uses_model, results: { scores, compute, report, llmCost } }, tier, practiceScores) {
   const row = element("tr");
+  row.setAttribute("role", "row");
   const heading = element("th");
+  heading.setAttribute("role", "rowheader");
   heading.scope = "row";
   heading.title = description;
   const modeStart = uses_model ? name.lastIndexOf(" · ") : -1;
@@ -88,64 +90,52 @@ function renderRuleset({ name, description, uses_model, results: { scores, compu
   }
   row.append(heading);
   for (const header of categoryHeaders) {
-    const score = scores[tier][header.dataset.category];
-    row.append(element("td", percentage(score), score === null ? "muted" : undefined));
+    const { category, label } = header.dataset;
+    const fileCount = header.textContent === "TBD" ? undefined : header.textContent;
+    row.append(scoreCell(label, fileCount, scores[tier][category], practiceScores?.[category]));
   }
-  row.append(element("td", compute ?? "TBD", compute === null ? "muted" : undefined));
-  const reportCell = element("td");
+  row.append(resultCell("Compute", String(compute ?? "TBD"), compute === null));
+  const reportCell = resultCell("Report");
   if (report?.startsWith("https://")) {
     const link = element("a", "View");
     link.href = report;
     link.setAttribute("aria-label", `View report for ${name}`);
     reportCell.append(link);
   } else {
-    reportCell.textContent = "—";
+    reportCell.append("—");
     reportCell.className = "muted";
   }
   row.append(reportCell);
   if (uses_model && llmCost) {
-    row.append(element("td", `${llmCost.tokens.toLocaleString("en-US")} tokens · $${llmCost.usd}`));
+    row.append(resultCell("LLM cost", `${llmCost.tokens.toLocaleString("en-US")} tokens · $${llmCost.usd}`));
   } else {
-    row.append(element("td", uses_model ? "TBD" : "—", "muted"));
+    row.append(resultCell("LLM cost", uses_model ? "TBD" : "—", true));
   }
   return row;
 }
 
-function renderUpgrade({ id, from, to, rules, rulesets, tiers, notes, model }, tier) {
+function renderUpgrade({ id, from, to, rules, rulesets, tiers, model }, tier) {
   upgradeSelect.value = id;
-  const { files, manifest, sample, statementModules, corpusCounts } = tiers.entries[tier];
+  const { files, manifest, sample, corpusCounts } = tiers.entries[tier];
   const categoryCounts = sample ?? corpusCounts;
   const fileCount = sample ? Object.values(sample).reduce((sum, value) => sum + value, 0) : files;
-  tierLabel.textContent = `${tierLabels[tier]} · ${fileCount === null ? "file count TBD" : `${count(fileCount)} files`}`;
+  const size = fileCount === null ? "file count TBD" : `${count(fileCount)} ${sample ? "practice files" : "files"}`;
+  tierLabel.textContent = `${tierLabels[tier]} · ${size}`;
   tierManifest.hidden = !manifest;
   if (manifest) {
     tierManifest.href = manifest;
-    tierManifest.title = statementModules ? `${count(statementModules)} modules including theorem dependencies` : "";
   } else {
     tierManifest.removeAttribute("href");
-    tierManifest.removeAttribute("title");
   }
   for (const header of categoryHeaders) {
     const value = categoryCounts?.[header.dataset.category];
     header.textContent = value == null ? "TBD" : count(value);
   }
-  const rows = rulesets.map(row => renderRuleset(row, tier));
   const practiceScores = from === practiceSource ? compileCounts[`${tier}-dev`]?.[to] : undefined;
-  if (practiceScores) rows.push(renderPracticeRow(practiceScores));
-  tierRows.replaceChildren(...rows);
-  if (tiers.summary) {
-    tierSummary.href = tiers.summary;
-    tierSummary.textContent = "pinned manifests";
-  } else {
-    tierSummary.removeAttribute("href");
-    tierSummary.textContent = "tier manifests";
-  }
+  tierRows.replaceChildren(...rulesets.map(row =>
+    renderRuleset(row, tier, row.name === "Do nothing" ? practiceScores : undefined),
+  ));
   contestRules.replaceChildren(...rules.map(rule => element("li", rule)));
-  const runs = notes.corpusRuns;
-  corpusRuns.hidden = !runs.length;
-  corpusRuns.textContent = runs.length ? "Unranked corpus runs: " + runs.map(
-    ({ shard, percent }) => `shard ${shard} ${percentage(percent)}`,
-  ).join(" · ") : "";
   upgradeModel.hidden = !model;
   if (model) {
     modelLink.href = model.url;
