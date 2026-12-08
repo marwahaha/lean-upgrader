@@ -68,7 +68,8 @@ class ContestSiteTests(unittest.TestCase):
         page = SiteLinks()
         html = (SITE / "index.html").read_text(encoding="utf-8")
         page.feed(html)
-        self.assertIn("Practice = practice-file results, not official scores", html)
+        self.assertIn("Practice (not official): same export, compiled unchanged on target, "
+                      "counting only files that compile on source", html)
         self.assertNotIn("Scroll table for more", html)
         self.assertEqual(page.column_headers, {
             "tier-table": [
@@ -93,6 +94,22 @@ class ContestSiteTests(unittest.TestCase):
         self.assertIn("We use hidden files for official scores so the test is fair.", page)
         self.assertNotIn("summary.json", page)
         self.assertNotIn('id="tier-summary"', page)
+
+    def test_pinned_small_practice_counts_belong_only_to_the_confirmed_baseline(self):
+        upgrades = json.loads((SITE / "leaderboard.json").read_text(encoding="utf-8"))["upgrades"]
+        actual = {
+            (upgrade["id"], ruleset["name"]): ruleset["results"]["practice"]
+            for upgrade in upgrades
+            for ruleset in upgrade["rulesets"]
+            if "practice" in ruleset["results"]
+        }
+        self.assertEqual(actual, {
+            ("v4.33.1-v4.34.0", "Do nothing"): {"1k-dev": {
+                "definitions": {"passed": 20, "total": 31},
+                "statements": {"passed": 56, "total": 99},
+                "proofs": {"passed": 35, "total": 70},
+            }}
+        })
 
     @unittest.skipUnless(shutil.which("node"), "requires Node.js to exercise the leaderboard")
     def test_practice_results_apply_to_the_published_source_even_without_build_progress(self):
@@ -124,14 +141,18 @@ class ContestSiteTests(unittest.TestCase):
             });
             vm.runInContext(fs.readFileSync("leaderboard.js", "utf8"), context);
             const {renderProgress, renderUpgrade} = context;
+            renderUpgrade(upgrades[0], "1k");
+            assert.equal(rows[0].children[3].children[2].textContent, "35/70 · practice");
             const footer = lookup("#eval-progress");
             renderProgress({tier: "1k-dev", version: "v4.35.0", stage: "Statements",
                 done: 0, total: 100, updated_at: "2026-12-07T22:09:00Z"});
             assert.equal(footer.hidden, false);
             assert.match(footer.textContent, /Practice check: 0% complete/);
-            renderProgress({compile_counts: {"1k-dev": {"v4.35.0": {
-                definitions: {passed: 0, total: 31}, proofs: {passed: 63, total: 70},
-            }}}});
+            renderProgress({compile_counts: {"1k-dev": {
+                "v4.35.0": {definitions: {passed: 0, total: 31}, proofs: {passed: 63, total: 70}},
+                "v4.34.0": {proofs: {passed: 0, total: 70}},
+                "v4.34.1": {proofs: {passed: 35, total: 70}},
+            }}});
             assert.equal(footer.hidden, true);
             renderProgress({tier: "1k-dev", version: "v4.35.0"});
             assert.equal(footer.hidden, true);
@@ -143,15 +164,23 @@ class ContestSiteTests(unittest.TestCase):
                 assert.equal(baseline[0].textContent, "Do nothing");
                 assert.deepEqual(Array.from(baseline.slice(1), cell => cell.children[0].textContent),
                     ["Definitions", "Theorem statements", "Proofs", "Compute", "Report", "LLM cost"]);
-                assert.equal(baseline[1].children[1], from === "v4.33.1" ? "0%" : "TBD");
-                assert.equal(baseline[2].children[1], "TBD");
-                assert.equal(baseline[3].children[1], from === "v4.33.1" ? "90%" : "TBD");
-                assert.equal(baseline[3].children[2]?.textContent,
-                    from === "v4.33.1" ? "63/70 · practice" : undefined);
+                const expected = {
+                    "v4.33.1": ["0%", "TBD", "90%", "63/70 · practice"],
+                    "v4.34.0": ["TBD", "TBD", "TBD", undefined],
+                    "v4.34.1": ["TBD", "TBD", "TBD", undefined],
+                }[from];
+                assert.deepEqual([baseline[1].children[1], baseline[2].children[1],
+                    baseline[3].children[1], baseline[3].children[2]?.textContent], expected);
                 assert.equal(rows[1].children[3].children[1], "TBD");
                 renderUpgrade(upgrade, "10k");
                 assert.equal(rows[0].children[3].children[1], "TBD");
             }
+            const laterPair = upgrades.find(pair => pair.id === "v4.34.0-v4.34.1");
+            renderUpgrade(laterPair, "1k");
+            assert.deepEqual(Array.from(rows[0].children.slice(1, 4), cell => cell.children[1]),
+                ["TBD", "TBD", "TBD"]);
+            renderUpgrade(upgrades[0], "1k");
+            assert.equal(rows[0].children[3].children[2].textContent, "35/70 · practice");
             for (const [tier, label] of Object.entries({
                 "1k": "Small · 200 practice files", "10k": "Medium · 2,000 practice files",
                 "100k": "Large · 20,000 practice files", full: "Full · 2,419,909 files",
