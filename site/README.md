@@ -30,9 +30,12 @@ for that tier and target version. The fallback applies only to upgrades from
 `v4.33.1`, the source of those files. Neither practice source replaces a
 published official score.
 
-The three adjacent Small baselines use the reported counts. The
-[public feed snapshot](https://github.com/marwahaha/universal-lean-adapter/blob/a99485eb4e1053a30adbac7d085464a0dd7f0a50/site/leaderboard.json)
-matches those counts by target version but does not identify later source pairs.
+The published Small baseline for `v4.33.1 → v4.34.0` matches the
+[public feed snapshot](https://github.com/marwahaha/universal-lean-adapter/blob/a99485eb4e1053a30adbac7d085464a0dd7f0a50/site/leaderboard.json).
+Pair baselines compile the same Formalpedia export (`5bc3e9d`) on the target
+and count only files that compiled on the source. They do not use separate
+migrated source trees. The later adjacent pairs are pending; the snapshot's
+target totals alone do not establish which files compiled on the source.
 
 In `leaderboard.json`, list forward upgrades between contest versions, default pair first. Give each an `id` of `<from>-<to>` (used by `?upgrade=<id>`), both version tags, the pair's contest rules, and its `model` (name, public URL, and status, or `null`). Run [make_tiers.py](../scripts/make_tiers.py) for the pair's pinned source corpus and environment as described in [benchmark manifests](../docs/BENCHMARK.md); set `tiers.summary` and each tier's file count and public dev manifest link. Use `null` for unpublished or private values. Put any unranked shard results in `notes.corpusRuns` (use an empty list if none).
 
