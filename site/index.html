@@ -48,23 +48,23 @@
         <h2 id="tier-label"></h2>
         <a id="tier-manifest" hidden>View practice files</a>
       </div>
-      <div class="table-wrap" role="region" aria-labelledby="tier-label" tabindex="0">
-        <table id="tier-table" aria-labelledby="tier-label">
-          <thead>
-            <tr>
-              <th scope="col">Ruleset</th>
-              <th scope="col">Definitions<small data-category="definitions"></small></th>
-              <th scope="col">Theorem statements<small data-category="statements"></small></th>
-              <th scope="col">Proofs<small data-category="proofs"></small></th>
-              <th scope="col">Compute</th>
-              <th scope="col">Report</th>
-              <th scope="col">LLM cost</th>
+      <div class="table-wrap">
+        <table id="tier-table" role="table" aria-labelledby="tier-label">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Ruleset</th>
+              <th scope="col" role="columnheader">Definitions<small data-category="definitions" data-label="Definitions"></small></th>
+              <th scope="col" role="columnheader">Theorem statements<small data-category="statements" data-label="Theorem statements"></small></th>
+              <th scope="col" role="columnheader">Proofs<small data-category="proofs" data-label="Proofs"></small></th>
+              <th scope="col" role="columnheader">Compute</th>
+              <th scope="col" role="columnheader">Report</th>
+              <th scope="col" role="columnheader">LLM cost</th>
             </tr>
           </thead>
-          <tbody></tbody>
+          <tbody role="rowgroup"></tbody>
         </table>
       </div>
-      <p class="score-legend muted">TBD = not run yet · Compute in GPU-hours · LLM cost in tokens and dollars<span class="mobile-table-hint"> · Scroll table for more</span></p>
+      <p class="score-legend muted">Practice = practice-file results, not official scores · TBD = not run yet · Compute in GPU-hours · LLM cost in tokens and dollars</p>
     </div>
 
     <div class="details">

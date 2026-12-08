@@ -66,7 +66,10 @@ class ContestSiteTests(unittest.TestCase):
 
     def test_leaderboard_uses_report_card_columns(self):
         page = SiteLinks()
-        page.feed((SITE / "index.html").read_text(encoding="utf-8"))
+        html = (SITE / "index.html").read_text(encoding="utf-8")
+        page.feed(html)
+        self.assertIn("Practice = practice-file results, not official scores", html)
+        self.assertNotIn("Scroll table for more", html)
         self.assertEqual(page.column_headers, {
             "tier-table": [
                 "Ruleset", "Definitions", "Theorem statements", "Proofs", "Compute",
@@ -98,8 +101,11 @@ class ContestSiteTests(unittest.TestCase):
             const fs = require("node:fs");
             const vm = require("node:vm");
             const {upgrades} = require("./leaderboard.json");
-            const node = () => ({append() {}, removeAttribute() {}, querySelector: lookup,
-                querySelectorAll: () => [], replaceChildren() {}});
+            const node = () => ({
+                children: [], append(...children) { this.children.push(...children); },
+                removeAttribute() {}, setAttribute() {}, querySelector: lookup,
+                querySelectorAll: () => [], replaceChildren() {},
+            });
             const elements = new Map();
             function lookup(selector) {
                 if (!elements.has(selector)) elements.set(selector, node());
@@ -108,7 +114,9 @@ class ContestSiteTests(unittest.TestCase):
             let rows;
             lookup("#tier-table tbody").replaceChildren = (...value) => { rows = value; };
             lookup("#leaderboard-results").querySelectorAll = () => [
-                {dataset: {category: "proofs"}},
+                {dataset: {category: "definitions", label: "Definitions"}},
+                {dataset: {category: "statements", label: "Theorem statements"}},
+                {dataset: {category: "proofs", label: "Proofs"}},
             ];
             const context = vm.createContext({
                 document: {querySelector: lookup, createElement: node},
@@ -122,7 +130,7 @@ class ContestSiteTests(unittest.TestCase):
             assert.equal(footer.hidden, false);
             assert.match(footer.textContent, /Practice check: 0% complete/);
             renderProgress({compile_counts: {"1k-dev": {"v4.35.0": {
-                proofs: {passed: 63, total: 70},
+                definitions: {passed: 0, total: 31}, proofs: {passed: 63, total: 70},
             }}}});
             assert.equal(footer.hidden, true);
             renderProgress({tier: "1k-dev", version: "v4.35.0"});
@@ -130,7 +138,19 @@ class ContestSiteTests(unittest.TestCase):
             for (const from of ["v4.33.1", "v4.34.0", "v4.34.1"]) {
                 const upgrade = upgrades.find(pair => pair.from === from && pair.to === "v4.35.0");
                 renderUpgrade(upgrade, "1k");
-                assert.equal(rows.length, upgrade.rulesets.length + Number(from === "v4.33.1"), from);
+                assert.equal(rows.length, upgrade.rulesets.length, from);
+                const baseline = rows[0].children;
+                assert.equal(baseline[0].textContent, "Do nothing");
+                assert.deepEqual(Array.from(baseline.slice(1), cell => cell.children[0].textContent),
+                    ["Definitions", "Theorem statements", "Proofs", "Compute", "Report", "LLM cost"]);
+                assert.equal(baseline[1].children[1], from === "v4.33.1" ? "0%" : "TBD");
+                assert.equal(baseline[2].children[1], "TBD");
+                assert.equal(baseline[3].children[1], from === "v4.33.1" ? "90%" : "TBD");
+                assert.equal(baseline[3].children[2]?.textContent,
+                    from === "v4.33.1" ? "63/70 · practice" : undefined);
+                assert.equal(rows[1].children[3].children[1], "TBD");
+                renderUpgrade(upgrade, "10k");
+                assert.equal(rows[0].children[3].children[1], "TBD");
             }
             for (const [tier, label] of Object.entries({
                 "1k": "Small · 200 practice files", "10k": "Medium · 2,000 practice files",
