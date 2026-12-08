@@ -1,5 +1,5 @@
 {
-  "progress": {"tier": "1k-dev", "version": "v4.34.1", "stage": "Statements", "done": 2737, "total": 14963, "corpus_commit": "5bc3e9d5bafd8c8deb85d9e0e3a44816d89686f4", "compile_counts": {"1k-dev": {"v4.33.1": {"statements": {"passed": 99, "total": 99}, "definitions": {"passed": 31, "total": 31}}, "v4.34.0": {"statements": {"passed": 56, "total": 99}, "definitions": {"passed": 20, "total": 31}}}}, "updated_at": "2026-12-07T23:44:56+00:00"},
+  "progress": {"tier": "1k-dev", "version": "v4.34.1", "stage": "Statements", "done": 7745, "total": 14963, "corpus_commit": "5bc3e9d5bafd8c8deb85d9e0e3a44816d89686f4", "compile_counts": {"1k-dev": {"v4.33.1": {"statements": {"passed": 99, "total": 99}, "definitions": {"passed": 31, "total": 31}}, "v4.34.0": {"statements": {"passed": 56, "total": 99}, "definitions": {"passed": 20, "total": 31}}}}, "updated_at": "2026-12-07T23:59:56+00:00"},
   "upgrades": [
     {
       "id": "v4.33.1-v4.34.0",
