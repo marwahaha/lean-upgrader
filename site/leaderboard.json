@@ -32,6 +32,13 @@
           "uses_model": false,
           "budget": null,
           "results": {
+            "practice": {
+              "1k-dev": {
+                "definitions": { "passed": 20, "total": 31 },
+                "statements": { "passed": 56, "total": 99 },
+                "proofs": { "passed": 35, "total": 70 }
+              }
+            },
             "scores": {
               "1k": { "definitions": null, "statements": null, "proofs": null },
               "10k": { "definitions": null, "statements": null, "proofs": null },
@@ -328,6 +335,13 @@
           "uses_model": false,
           "budget": null,
           "results": {
+            "practice": {
+              "1k-dev": {
+                "definitions": { "passed": 20, "total": 31 },
+                "statements": { "passed": 56, "total": 99 },
+                "proofs": { "passed": 35, "total": 70 }
+              }
+            },
             "scores": {
               "1k": { "definitions": null, "statements": null, "proofs": null },
               "10k": { "definitions": null, "statements": null, "proofs": null },
@@ -522,6 +536,13 @@
           "uses_model": false,
           "budget": null,
           "results": {
+            "practice": {
+              "1k-dev": {
+                "definitions": { "passed": 20, "total": 31 },
+                "statements": { "passed": 47, "total": 99 },
+                "proofs": { "passed": 33, "total": 70 }
+              }
+            },
             "scores": {
               "1k": { "definitions": null, "statements": null, "proofs": null },
               "10k": { "definitions": null, "statements": null, "proofs": null },

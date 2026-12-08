@@ -131,10 +131,12 @@ function renderUpgrade({ id, from, to, rules, rulesets, tiers, model }, tier) {
     const value = categoryCounts?.[header.dataset.category];
     header.textContent = value == null ? "TBD" : count(value);
   }
-  const practiceScores = from === practiceSource ? compileCounts[`${tier}-dev`]?.[to] : undefined;
-  tierRows.replaceChildren(...rulesets.map(row =>
-    renderRuleset(row, tier, row.name === "Do nothing" ? practiceScores : undefined),
-  ));
+  const practiceTier = `${tier}-dev`;
+  const livePractice = from === practiceSource ? compileCounts[practiceTier]?.[to] : undefined;
+  tierRows.replaceChildren(...rulesets.map(row => {
+    const practice = row.name === "Do nothing" ? row.results.practice?.[practiceTier] ?? livePractice : undefined;
+    return renderRuleset(row, tier, practice);
+  }));
   contestRules.replaceChildren(...rules.map(rule => element("li", rule)));
   upgradeModel.hidden = !model;
   if (model) {
