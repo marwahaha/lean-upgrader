@@ -19,9 +19,9 @@
     <section class="how-it-works" aria-labelledby="how-heading">
       <h2 id="how-heading">How it works</h2>
       <ol>
-        <li>Pick an upgrade and tier.</li>
+        <li>Pick an upgrade and a size.</li>
         <li>Run your tool on the practice files.</li>
-        <li><a href="https://github.com/marwahaha/universal-lean-adapter/issues/new?title=Contest%20submission%3A%20">Submit your tool and run instructions</a>. We score it on hidden test files.</li>
+        <li><a href="https://github.com/marwahaha/universal-lean-adapter/issues/new?title=Contest%20submission%3A%20">Submit your tool and run instructions</a>. We use hidden files for official scores so the test is fair.</li>
       </ol>
       <p>Definitions and proofs are checked separately. Theorem statements are checked with proofs replaced by <code>sorry</code>; a statement is blocked if a definition it depends on fails.</p>
     </section>
@@ -31,7 +31,7 @@
         <span class="upgrade-picker"><select id="upgrade-select" aria-label="Lean upgrade" disabled><option>Lean source → target</option></select></span>
       </label>
       <fieldset id="tier-select" disabled>
-        <legend>Benchmark tier</legend>
+        <legend>Size</legend>
         <div class="tier-switch">
           <label><input type="radio" name="tier" value="1k" checked><span>Small</span></label>
           <label><input type="radio" name="tier" value="10k"><span>Medium</span></label>
@@ -46,7 +46,7 @@
     <div id="leaderboard-results" hidden>
       <div class="score-meta">
         <h2 id="tier-label"></h2>
-        <a id="tier-manifest" hidden>Open practice file list</a>
+        <a id="tier-manifest" hidden>View practice files</a>
       </div>
       <div class="table-wrap" role="region" aria-labelledby="tier-label" tabindex="0">
         <table id="tier-table" aria-labelledby="tier-label">
@@ -65,7 +65,6 @@
         </table>
       </div>
       <p class="score-legend muted">TBD = not run yet · Compute in GPU-hours · LLM cost in tokens and dollars<span class="mobile-table-hint"> · Scroll table for more</span></p>
-      <p id="corpus-runs" class="muted"></p>
     </div>
 
     <div class="details">
@@ -76,7 +75,7 @@
 
       <section aria-labelledby="methodology-heading">
         <h2 id="methodology-heading">Methodology</h2>
-        <p><strong>Practice and test files.</strong> Small, Medium, and Large show practice file counts. Full counts the whole corpus. A <a href="https://github.com/marwahaha/universal-lean-adapter/blob/main/scripts/make_tiers.py">seeded shuffle</a> selects the tiers. See the <a id="tier-summary">pinned manifests</a>; the Full practice list and all test lists are private.</p>
+        <p><strong>Sizes.</strong> Small, Medium, and Large show how many files you can practice on. Full covers all of Formalpedia.</p>
         <p><strong>Model runs.</strong> One pass tries one repair per failing file. Fixed budget allows more attempts within a set limit.</p>
         <p id="upgrade-model" hidden><strong>Model.</strong> <a id="model-link"></a>. <span id="model-status"></span></p>
       </section>

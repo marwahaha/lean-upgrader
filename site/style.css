@@ -152,7 +152,7 @@ tbody td.muted, .ruleset-mode { color: var(--quiet); }
 tbody td small { display: block; }
 .ruleset-mode { font-size: .8125rem; font-weight: 450; }
 
-.score-legend, #eval-progress, #corpus-runs { margin: .4rem 0 0; font-size: .8rem; }
+.score-legend, #eval-progress { margin: .4rem 0 0; font-size: .8rem; }
 .mobile-table-hint { display: none; }
 .details {
   display: grid;

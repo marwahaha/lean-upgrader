@@ -84,6 +84,13 @@ class ContestSiteTests(unittest.TestCase):
             ("100k", "radio", False), ("full", "radio", False),
         ])
 
+    def test_tier_guidance_explains_hidden_files_once(self):
+        page = (SITE / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(page.count("hidden files"), 1)
+        self.assertIn("We use hidden files for official scores so the test is fair.", page)
+        self.assertNotIn("summary.json", page)
+        self.assertNotIn('id="tier-summary"', page)
+
     @unittest.skipUnless(shutil.which("node"), "requires Node.js to exercise the leaderboard")
     def test_practice_results_apply_to_the_published_source_even_without_build_progress(self):
         subprocess.run(["node", "-e", """
@@ -113,7 +120,7 @@ class ContestSiteTests(unittest.TestCase):
             renderProgress({tier: "1k-dev", version: "v4.35.0", stage: "Statements",
                 done: 0, total: 100, updated_at: "2026-12-07T22:09:00Z"});
             assert.equal(footer.hidden, false);
-            assert.match(footer.textContent, /Benchmark build: 0%/);
+            assert.match(footer.textContent, /Practice check: 0% complete/);
             renderProgress({compile_counts: {"1k-dev": {"v4.35.0": {
                 proofs: {passed: 63, total: 70},
             }}}});
@@ -124,6 +131,14 @@ class ContestSiteTests(unittest.TestCase):
                 const upgrade = upgrades.find(pair => pair.from === from && pair.to === "v4.35.0");
                 renderUpgrade(upgrade, "1k");
                 assert.equal(rows.length, upgrade.rulesets.length + Number(from === "v4.33.1"), from);
+            }
+            for (const [tier, label] of Object.entries({
+                "1k": "Small · 200 practice files", "10k": "Medium · 2,000 practice files",
+                "100k": "Large · 20,000 practice files", full: "Full · 2,419,909 files",
+            })) {
+                renderUpgrade(upgrades[0], tier);
+                assert.equal(lookup("#tier-label").textContent, label);
+                assert.equal(lookup("#tier-manifest").hidden, tier === "full");
             }
         """], cwd=SITE, check=True)
 
