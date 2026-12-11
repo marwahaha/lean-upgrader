@@ -1,0 +1,64 @@
+import os
+import shutil
+import stat
+import threading
+import time
+
+
+GIB = 1024**3
+
+
+def scratch_usage(root):
+    paths = [root]
+    device = os.lstat(root).st_dev
+    linked = set()
+    total = 0
+    while paths:
+        path = paths.pop()
+        try:
+            info = os.lstat(path)
+            if info.st_dev != device:
+                continue
+            if stat.S_ISDIR(info.st_mode):
+                with os.scandir(path) as entries:
+                    paths.extend(entry.path for entry in entries)
+            elif info.st_nlink > 1:
+                if info.st_ino in linked:
+                    continue
+                linked.add(info.st_ino)
+            total += info.st_blocks * 512
+        except FileNotFoundError:
+            continue
+    return total
+
+
+class DiskBudget:
+    def __init__(self, path, min_free_gib, scratch_root=None, max_scratch_gib=0):
+        self.path = path
+        self.min_free = min_free_gib * GIB
+        self.scratch_root = scratch_root
+        self.max_scratch = max_scratch_gib * GIB
+        self.next_scan = 0
+        self.scratch = 0
+        self.lock = threading.Lock()
+
+    def wait(self, reserve=0):
+        with self.lock:
+            paused = False
+            while True:
+                now = time.monotonic()
+                if self.scratch_root is not None and now >= self.next_scan:
+                    self.scratch = scratch_usage(self.scratch_root)
+                    self.next_scan = time.monotonic() + 60
+                free = shutil.disk_usage(self.path).free
+                if free >= self.min_free + reserve and (
+                    not self.max_scratch or self.scratch + reserve < self.max_scratch
+                ):
+                    if paused:
+                        print("Disk budget restored; resuming evaluation.", flush=True)
+                    return
+                if not paused:
+                    print(f"Pausing evaluation for disk budget: {free / GIB:.1f} GiB free, "
+                          f"{self.scratch / GIB:.1f} GiB scratch used.", flush=True)
+                    paused = True
+                time.sleep(60)

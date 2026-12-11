@@ -16,6 +16,8 @@ import argparse, concurrent.futures as cf, heapq, json, os, re, subprocess, sys,
 from pathlib import Path
 import shutil
 
+from disk_budget import DiskBudget, GIB
+
 IMPORT = re.compile(r"^\s*(?:public\s+)?(?:meta\s+)?import\s+(?:all\s+)?(\S+)")
 CORPUS_PREFIXES = ("Definitions.", "Theorems.", "Solutions.")
 
@@ -61,11 +63,17 @@ def main():
     ap.add_argument("--keep-unchanged", action="store_true", help="skip migration rules for unchanged successes")
     ap.add_argument("--omit-ilean", action="store_true", help="do not write editor artifacts")
     ap.add_argument("--min-free-gib", type=int, default=0, help="stop launching builds below this free disk space")
+    ap.add_argument("--wait-for-disk", action="store_true", help="wait for disk headroom instead of aborting")
+    ap.add_argument("--scratch-root", type=Path)
+    ap.add_argument("--max-scratch-gib", type=int, default=0)
     ap.add_argument("--read-only-workspace", action="store_true", help="resolve installed Lean and Lake artifacts without running Lake")
     ap.add_argument("--fd-budget", type=int, default=100000)
     ap.add_argument("--stagger", type=float, default=0.3, help="seconds between process starts once file-nr passes half of --fd-budget")
     a = ap.parse_args()
+    if a.max_scratch_gib < 0 or bool(a.scratch_root) != bool(a.max_scratch_gib) or (a.scratch_root and not a.wait_for_disk):
+        ap.error("the scratch cap requires a scratch root and --wait-for-disk")
     src, out = os.path.abspath(a.src), os.path.abspath(a.out)
+    budget = DiskBudget(out, a.min_free_gib, a.scratch_root, a.max_scratch_gib) if a.wait_for_disk else None
     env = dict(os.environ)
     if a.read_only_workspace:
         workspace = Path(a.ws).resolve()
@@ -157,19 +165,24 @@ def main():
 
     slow = threading.Semaphore(2)
 
+    def wait_for_launch():
+        with launch:
+            if budget:
+                budget.wait(reserve=GIB)
+            elif a.min_free_gib and shutil.disk_usage(out).free < a.min_free_gib * 1024**3:
+                raise RuntimeError(f"stopping build below {a.min_free_gib} GiB free")
+            while files_used() > a.fd_budget:
+                time.sleep(0.5)
+            if files_used() > a.fd_budget // 2:   # near the cap: let file-nr catch up between starts
+                time.sleep(a.stagger)
+
     def lean_run(m, root, pre):
         cmd = [lean, f"--root={root}", "--json", "-o", pre + ".olean"]
         if not a.omit_ilean:
             cmd += ["-i", pre + ".ilean"]
         cmd.append(os.path.join(root, *m.split(".")) + ".lean")
         for attempt in range(6):
-            with launch:
-                if a.min_free_gib and shutil.disk_usage(out).free < a.min_free_gib * 1024**3:
-                    raise RuntimeError(f"stopping build below {a.min_free_gib} GiB free")
-                while files_used() > a.fd_budget:
-                    time.sleep(0.5)
-                if files_used() > a.fd_budget // 2:   # near the cap: let file-nr catch up between starts
-                    time.sleep(a.stagger)
+            wait_for_launch()
             t = time.time()
             try:
                 p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=a.timeout)
@@ -177,6 +190,7 @@ def main():
             except subprocess.TimeoutExpired:
                 outp, code = "timeout", -1
                 with slow:   # load-induced timeouts: one retry with 3x budget, few at a time
+                    wait_for_launch()
                     try:
                         p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=3 * a.timeout)
                         outp, code = p.stdout + p.stderr, p.returncode

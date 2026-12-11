@@ -9,17 +9,42 @@ import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
 import check_statements
 import dag_build
 import decl_imports
+import disk_budget
 import eval_pairs
 import publish_eval_progress
 import run_report_card
 
 
 class EvalPairsTests(unittest.TestCase):
+    def test_prepare_retries_transient_http_errors_but_not_missing_sources(self):
+        raw = "https://example.com/snapshot"
+        module = "Theorems.Example"
+        url = f"{raw}/Theorems/Example.lean"
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp)
+            with patch.object(run_report_card, "urlopen", side_effect=[
+                HTTPError(url, 503, "backend read error", {}, None),
+                io.BytesIO(b"theorem example : True := trivial\n"),
+            ]) as fetch, patch.object(run_report_card.time, "sleep") as delay:
+                self.assertEqual(run_report_card.prepare(src, [module], raw, 0), 1)
+            self.assertEqual(fetch.call_count, 2)
+            delay.assert_called_once_with(1)
+            self.assertTrue((src / "Theorems/Example.lean").is_file())
+
+            with patch.object(run_report_card, "urlopen", side_effect=HTTPError(
+                f"{raw}/Theorems/Missing.lean", 404, "not found", {}, None,
+            )) as fetch, patch.object(run_report_card.time, "sleep") as delay:
+                with self.assertRaises(HTTPError):
+                    run_report_card.prepare(src, ["Theorems.Missing"], raw, 0)
+            fetch.assert_called_once()
+            delay.assert_not_called()
+
     def run_rules_dag(self, root, compile_lean):
         out = root / "build"
         out.mkdir(exist_ok=True)
@@ -243,7 +268,8 @@ class EvalPairsTests(unittest.TestCase):
             output = root / "rules-build" / "pair"
             args = SimpleNamespace(out=root, src=root, env_root=root, raw_root=None, min_free_gib=0,
                                    jobs=1, timeout=1, fd_budget=1, read_only_workspaces=False,
-                                   leaderboard_data=None)
+                                   leaderboard_data=None, budget=None, stream_builds=False,
+                                   hydrate_workspaces=False)
 
             def compile_stage(cmd, **kwargs):
                 self.assertTrue(output.is_dir())
@@ -254,6 +280,54 @@ class EvalPairsTests(unittest.TestCase):
             with patch.object(run_report_card.subprocess, "run", side_effect=compile_stage):
                 run_report_card.build(args, "1k", "Rules", "stage", "v4.34.0", ["Solutions.X"],
                                       output, root / "rules")
+
+    def test_disk_budget_pauses_until_free_space_and_scratch_recover(self):
+        gib = disk_budget.GIB
+        budget = disk_budget.DiskBudget(Path("out"), 100, Path("scratch"), 56)
+        with patch.object(disk_budget, "scratch_usage", side_effect=[12 * gib, 56 * gib, 10 * gib]), \
+                patch.object(disk_budget.shutil, "disk_usage", side_effect=[
+                    SimpleNamespace(free=99 * gib), SimpleNamespace(free=120 * gib),
+                    SimpleNamespace(free=120 * gib),
+                ]), patch.object(disk_budget.time, "monotonic", side_effect=[1, 1, 61, 61, 121, 121]), \
+                patch.object(disk_budget.time, "sleep") as wait:
+            budget.wait()
+        self.assertEqual(wait.call_count, 2)
+
+    def test_streaming_keeps_reports_but_reclaims_each_version_before_the_next(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "dev.txt"
+            manifest.write_text("Theorems/T.lean\nDefinitions/D.lean\nSolutions/P.lean\n")
+            out = root / "out"
+            stages = []
+            baseline = out / "unchanged" / "1k-dev"
+            argv = ["driver", "--src", tmp, "--env-root", tmp, "--out", str(out),
+                    "--tier", "1k-dev", str(manifest), "--stream-builds"]
+
+            def build(args, tier, stage, key, version, modules, output, rules=None):
+                if not rules:
+                    self.assertEqual(output, baseline / version)
+                    if baseline.is_dir():
+                        self.assertTrue(all(p == output for p in baseline.iterdir()))
+                    output.mkdir(parents=True, exist_ok=True)
+                else:
+                    self.assertEqual(list(baseline.iterdir()), [])
+                    output.mkdir(parents=True)
+                log = out / key / "build.jsonl"
+                log.parent.mkdir()
+                rows = {m: {"module": m, "status": "ok"} for m in modules}
+                log.write_text("".join(json.dumps(row) + "\n" for row in rows.values()))
+                stages.append((version, stage))
+                return {"modules": modules, "rows": rows, "seconds": 1}
+
+            with patch.object(sys, "argv", argv), patch.object(run_report_card, "build", side_effect=build):
+                run_report_card.main()
+            self.assertEqual(stages[:12], [(v, s) for v in eval_pairs.VERSIONS
+                                          for s in ("Statements", "Definitions", "Proofs unchanged")])
+            self.assertEqual(list(baseline.iterdir()), [])
+            self.assertTrue(all(not p.is_dir() for p in (out / "rules-build" / "1k-dev").iterdir()))
+            self.assertEqual(len(list(csv.DictReader((out / "report-card.csv").read_text().splitlines()))), 11)
+            self.assertEqual(len(list((out / "type-breakage" / "1k-dev").glob("*.jsonl"))), 7)
 
     def test_runs_only_adjacent_pairs_in_order(self):
         self.assertEqual(eval_pairs.upgrade_pairs(eval_pairs.VERSIONS), [
