@@ -281,17 +281,26 @@ class EvalPairsTests(unittest.TestCase):
                 run_report_card.build(args, "1k", "Rules", "stage", "v4.34.0", ["Solutions.X"],
                                       output, root / "rules")
 
-    def test_disk_budget_pauses_until_free_space_and_scratch_recover(self):
+    def test_disk_budget_pauses_until_free_space_recovers(self):
         gib = disk_budget.GIB
         budget = disk_budget.DiskBudget(Path("out"), 100, Path("scratch"), 56)
-        with patch.object(disk_budget, "scratch_usage", side_effect=[12 * gib, 56 * gib, 10 * gib]), \
+        with patch.object(disk_budget, "scratch_usage", side_effect=[12 * gib, 12 * gib, 10 * gib]), \
                 patch.object(disk_budget.shutil, "disk_usage", side_effect=[
-                    SimpleNamespace(free=99 * gib), SimpleNamespace(free=120 * gib),
+                    SimpleNamespace(free=99 * gib), SimpleNamespace(free=99 * gib),
                     SimpleNamespace(free=120 * gib),
                 ]), patch.object(disk_budget.time, "monotonic", side_effect=[1, 1, 61, 61, 121, 121]), \
                 patch.object(disk_budget.time, "sleep") as wait:
             budget.wait()
         self.assertEqual(wait.call_count, 2)
+
+    def test_disk_budget_fails_instead_of_waiting_on_its_own_scratch(self):
+        gib = disk_budget.GIB
+        budget = disk_budget.DiskBudget(Path("out"), 100, Path("scratch"), 56)
+        with patch.object(disk_budget, "scratch_usage", return_value=55 * gib), \
+                patch.object(disk_budget.shutil, "disk_usage", return_value=SimpleNamespace(free=120 * gib)), \
+                patch.object(disk_budget.time, "sleep", side_effect=AssertionError("scratch cannot reclaim itself")):
+            with self.assertRaisesRegex(RuntimeError, "Scratch budget exhausted.*56 GiB cap"):
+                budget.wait(reserve=gib)
 
     def test_streaming_keeps_reports_but_reclaims_each_version_before_the_next(self):
         with tempfile.TemporaryDirectory() as tmp:

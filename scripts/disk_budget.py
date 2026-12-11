@@ -50,10 +50,14 @@ class DiskBudget:
                 if self.scratch_root is not None and now >= self.next_scan:
                     self.scratch = scratch_usage(self.scratch_root)
                     self.next_scan = time.monotonic() + 60
+                if self.max_scratch and self.scratch + reserve >= self.max_scratch:
+                    raise RuntimeError(
+                        f"Scratch budget exhausted at {self.scratch_root}: "
+                        f"{self.scratch / GIB:.1f} GiB used + {reserve / GIB:g} GiB reserved "
+                        f"against a {self.max_scratch / GIB:g} GiB cap. Free scratch space before resuming."
+                    )
                 free = shutil.disk_usage(self.path).free
-                if free >= self.min_free + reserve and (
-                    not self.max_scratch or self.scratch + reserve < self.max_scratch
-                ):
+                if free >= self.min_free + reserve:
                     if paused:
                         print("Disk budget restored; resuming evaluation.", flush=True)
                     return
