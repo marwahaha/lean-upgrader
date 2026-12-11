@@ -53,9 +53,12 @@ def prepare(src, modules, raw_root, min_free_gib, budget=None):
         if not path.is_file():
             if not raw_root:
                 raise FileNotFoundError(path)
+            volume = path.parent.resolve()
+            while not volume.exists():
+                volume = volume.parent
             if budget:
-                budget.wait(reserve=GIB)
-            elif shutil.disk_usage(src).free < min_free_gib * GIB:
+                budget.wait(reserve=GIB, path=volume)
+            elif shutil.disk_usage(volume).free < min_free_gib * GIB:
                 raise RuntimeError(f"stopping corpus fetch below {min_free_gib} GiB free")
             url = f"{raw_root.rstrip('/')}/{quote(rel.as_posix())}"
             for attempt in range(5):

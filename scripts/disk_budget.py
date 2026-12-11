@@ -10,22 +10,21 @@ GIB = 1024**3
 
 def scratch_usage(root):
     paths = [root]
-    device = os.lstat(root).st_dev
-    linked = set()
+    seen = set()
     total = 0
     while paths:
         path = paths.pop()
         try:
             info = os.lstat(path)
-            if info.st_dev != device:
-                continue
-            if stat.S_ISDIR(info.st_mode):
+            is_dir = stat.S_ISDIR(info.st_mode)
+            if is_dir or info.st_nlink > 1:
+                key = (info.st_dev, info.st_ino)
+                if key in seen:
+                    continue
+                seen.add(key)
+            if is_dir:
                 with os.scandir(path) as entries:
                     paths.extend(entry.path for entry in entries)
-            elif info.st_nlink > 1:
-                if info.st_ino in linked:
-                    continue
-                linked.add(info.st_ino)
             total += info.st_blocks * 512
         except FileNotFoundError:
             continue
@@ -42,7 +41,8 @@ class DiskBudget:
         self.scratch = 0
         self.lock = threading.Lock()
 
-    def wait(self, reserve=0):
+    def wait(self, reserve=0, *, path=None):
+        path = self.path if path is None else path
         with self.lock:
             paused = False
             while True:
@@ -56,13 +56,13 @@ class DiskBudget:
                         f"{self.scratch / GIB:.1f} GiB used + {reserve / GIB:g} GiB reserved "
                         f"against a {self.max_scratch / GIB:g} GiB cap. Free scratch space before resuming."
                     )
-                free = shutil.disk_usage(self.path).free
+                free = shutil.disk_usage(path).free
                 if free >= self.min_free + reserve:
                     if paused:
                         print("Disk budget restored; resuming evaluation.", flush=True)
                     return
                 if not paused:
-                    print(f"Pausing evaluation for disk budget: {free / GIB:.1f} GiB free, "
+                    print(f"Pausing evaluation for disk budget: {free / GIB:.1f} GiB free at {path}, "
                           f"{self.scratch / GIB:.1f} GiB scratch used.", flush=True)
                     paused = True
                 time.sleep(60)

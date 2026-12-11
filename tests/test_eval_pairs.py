@@ -22,6 +22,45 @@ import run_report_card
 
 
 class EvalPairsTests(unittest.TestCase):
+    def test_prepare_pauses_on_the_download_volume_not_the_report_volume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, out = root / "src", root / "out"
+            mounted = src / "Theorems"
+            mounted.mkdir(parents=True)
+            out.mkdir()
+            gib = disk_budget.GIB
+            budget = disk_budget.DiskBudget(out, 100, root, 56)
+            remaining = iter([99, 120])
+
+            def disk_usage(path):
+                return SimpleNamespace(free=(next(remaining) if path == mounted else 120) * gib)
+
+            with patch.object(disk_budget.shutil, "disk_usage", side_effect=disk_usage), \
+                    patch.object(disk_budget.time, "sleep") as pause, \
+                    patch.object(run_report_card, "urlopen", return_value=io.BytesIO(b"def example := 1\n")):
+                run_report_card.prepare(src, ["Theorems.Nested.Example"], "https://example.com", 100, budget)
+            pause.assert_called_once_with(60)
+            self.assertTrue((mounted / "Nested" / "Example.lean").is_file())
+
+    def test_scratch_usage_counts_files_on_a_nested_mount(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mounted = root / "src"
+            mounted.mkdir()
+            source = mounted / "Example.lean"
+            source.write_text("def example := 1\n")
+            lstat = os.lstat
+            infos = {p: lstat(p) for p in (root, mounted, source)}
+
+            def different_device(path):
+                info = infos[Path(path)]
+                return SimpleNamespace(st_dev=info.st_dev + (Path(path) != root), st_ino=info.st_ino,
+                                       st_mode=info.st_mode, st_nlink=info.st_nlink, st_blocks=info.st_blocks)
+
+            with patch.object(disk_budget.os, "lstat", side_effect=different_device):
+                self.assertEqual(disk_budget.scratch_usage(root), sum(i.st_blocks * 512 for i in infos.values()))
+
     def test_prepare_retries_transient_http_errors_but_not_missing_sources(self):
         raw = "https://example.com/snapshot"
         module = "Theorems.Example"
