@@ -313,7 +313,7 @@ def main():
     parser.add_argument("--scratch-root", type=Path)
     parser.add_argument("--max-scratch-gib", type=int, default=0)
     parser.add_argument("--stream-builds", action="store_true",
-                        help="score types and proofs per version, then reclaim its build cache")
+                        help="discard legacy shared builds and reclaim each version's cache after scoring")
     parser.add_argument("--hydrate-workspaces", action="store_true",
                         help="download missing pinned workspaces as needed and reclaim local ones")
     parser.add_argument("--fd-budget", type=int, default=100000)
@@ -350,6 +350,9 @@ def main():
                    if args.scratch_root else None)
     (args.out / "DONE").unlink(missing_ok=True)
     cache = args.reuse_unchanged or args.out / "unchanged"
+    if args.stream_builds and not cache.is_symlink():
+        for version in VERSIONS:
+            remove_tree(cache / version)
     rows = []
     notes = ["Primary type scores count exported theorem stubs and sampled definitions separately. "
              "Secondary proof scores use the original solution files.",

@@ -349,10 +349,25 @@ class EvalPairsTests(unittest.TestCase):
             out = root / "out"
             stages = []
             baseline = out / "unchanged" / "1k-dev"
+            legacy = [baseline.parent / version for version in eval_pairs.VERSIONS]
+            for path in legacy:
+                path.mkdir(parents=True)
+                (path / "T.olean").touch()
+            cached_stage = out / f"1k-dev-statements-{eval_pairs.VERSIONS[0]}"
+            cached_stage.mkdir()
+            cached_rows = {"Theorems.T": {"module": "Theorems.T", "status": "ok"}}
+            cached_result = json.dumps({"modules": list(cached_rows), "rows": cached_rows, "seconds": 5})
+            (cached_stage / "result.json").write_text(cached_result)
+            (cached_stage / "build.jsonl").write_text(json.dumps(cached_rows["Theorems.T"]) + "\n")
+            real_build = run_report_card.build
             argv = ["driver", "--src", tmp, "--env-root", tmp, "--out", str(out),
                     "--tier", "1k-dev", str(manifest), "--stream-builds"]
 
             def build(args, tier, stage, key, version, modules, output, rules=None):
+                self.assertFalse(any(path.exists() for path in legacy))
+                if key == cached_stage.name:
+                    stages.append((version, stage))
+                    return real_build(args, tier, stage, key, version, modules, output, rules)
                 if not rules:
                     self.assertEqual(output, baseline / version)
                     if baseline.is_dir():
@@ -370,6 +385,7 @@ class EvalPairsTests(unittest.TestCase):
 
             with patch.object(sys, "argv", argv), patch.object(run_report_card, "build", side_effect=build):
                 run_report_card.main()
+            self.assertEqual((cached_stage / "result.json").read_text(), cached_result)
             self.assertEqual(stages[:12], [(v, s) for v in eval_pairs.VERSIONS
                                           for s in ("Statements", "Definitions", "Proofs unchanged")])
             self.assertEqual(list(baseline.iterdir()), [])
