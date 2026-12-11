@@ -41,16 +41,19 @@ class DiskBudget:
         self.scratch = 0
         self.lock = threading.Lock()
 
+    def scratch_full(self, reserve):
+        return self.max_scratch and self.scratch + reserve >= self.max_scratch
+
     def wait(self, reserve=0, *, path=None):
         path = self.path if path is None else path
         with self.lock:
             paused = False
             while True:
                 now = time.monotonic()
-                if self.scratch_root is not None and now >= self.next_scan:
+                if self.scratch_root is not None and (now >= self.next_scan or self.scratch_full(reserve)):
                     self.scratch = scratch_usage(self.scratch_root)
                     self.next_scan = time.monotonic() + 60
-                if self.max_scratch and self.scratch + reserve >= self.max_scratch:
+                if self.scratch_full(reserve):
                     raise RuntimeError(
                         f"Scratch budget exhausted at {self.scratch_root}: "
                         f"{self.scratch / GIB:.1f} GiB used + {reserve / GIB:g} GiB reserved "

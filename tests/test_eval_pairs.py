@@ -341,6 +341,16 @@ class EvalPairsTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Scratch budget exhausted.*56 GiB cap"):
                 budget.wait(reserve=gib)
 
+    def test_disk_budget_rechecks_cached_usage_before_rejecting_workspace_reserve(self):
+        gib = disk_budget.GIB
+        budget = disk_budget.DiskBudget(Path("out"), 100, Path("scratch"), 56)
+        with patch.object(disk_budget, "scratch_usage", side_effect=[40 * gib, 3 * gib]) as scan, \
+                patch.object(disk_budget.time, "monotonic", return_value=1), \
+                patch.object(disk_budget.shutil, "disk_usage", return_value=SimpleNamespace(free=160 * gib)):
+            budget.wait(reserve=gib)
+            budget.wait(reserve=18 * gib)
+        self.assertEqual(scan.call_count, 2)
+
     def test_streaming_keeps_reports_but_reclaims_each_version_before_the_next(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
